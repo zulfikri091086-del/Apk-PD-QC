@@ -1,0 +1,12 @@
+{
+  "name": "laporan-pelayanan-darah-qc-turso",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Aplikasi Laporan Pelayanan Darah & QC Produk Darah UTD - Deploy Vercel & Turso (LibSQL)",
+  "scripts": {
+    "dev": "vercel dev"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.14.0"
+  }
+}
