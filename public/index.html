@@ -5799,7 +5799,7 @@ async function renderQcHem(jenis) {
       if (hb > 0 && !isNaN(hct) && !isNaN(low) && $('#qqc_hct').value !== '' && $('#qqc_hblow').value !== '') {
         const v = Math.round((((100 - hct) * low) / hb) * 10000) / 10000;
         $('#qqc_val').value = v;
-        const ok = v <= std;
+        const ok = v < std;
         const kEl = $('#qqc_kes');
         kEl.textContent = ok ? 'Memenuhi Syarat' : 'Tidak Memenuhi Syarat';
         kEl.className = 'badge ' + (ok ? 'ok' : 'bad');

@@ -796,7 +796,7 @@ function calcHemolisis_(hb, hct, hbLow, standar) {
   const rounded = Math.round(val * 10000) / 10000;
   return {
     nilai: String(rounded),
-    kesimpulan: rounded <= nStd ? 'Memenuhi Syarat' : 'Tidak Memenuhi Syarat'
+    kesimpulan: rounded < nStd ? 'Memenuhi Syarat' : 'Tidak Memenuhi Syarat'
   };
 }
 
