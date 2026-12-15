@@ -5074,12 +5074,12 @@ function drawPembobolan(d, sessions, cfg) {
   if (S_SEC_TAB === 'sessions') {
     const sRows = sessions.length ? sessions.map((s, i) => `
       <tr>
-        <td style="padding:8px 10px;text-align:center">${i + 1}</td>
-        <td style="padding:8px 10px;font-weight:700">@${esc(s.username)} ${s.isCurrent ? '<span class="badge ok" style="margin-left:4px">Sesi Anda</span>' : ''}</td>
-        <td style="padding:8px 10px;font-family:monospace;font-size:12px">${esc(s.ip || '-')}</td>
-        <td style="padding:8px 10px;font-size:11.5px;color:var(--muted);max-width:240px;word-break:break-word">${esc(s.device || '-')}</td>
-        <td style="padding:8px 10px;font-size:12px">${esc(s.created_at || '-')}</td>
-        <td style="padding:8px 10px;text-align:center">
+        <td style="padding:8px 10px;text-align:center;vertical-align:top">${i + 1}</td>
+        <td style="padding:8px 10px;font-weight:700;white-space:normal;line-height:1.4;vertical-align:top">@${esc(s.username)} ${s.isCurrent ? '<span class="badge ok" style="margin-left:4px;white-space:nowrap">Sesi Anda</span>' : ''}</td>
+        <td style="padding:8px 10px;font-family:monospace;font-size:12px;white-space:nowrap;vertical-align:top">${esc(s.ip || '-')}</td>
+        <td style="padding:8px 10px;font-size:11.5px;color:var(--muted);min-width:200px;max-width:300px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;text-align:left;line-height:1.4;vertical-align:top">${esc(s.device || '-')}</td>
+        <td style="padding:8px 10px;font-size:12px;white-space:nowrap;vertical-align:top">${esc(s.created_at || '-')}</td>
+        <td style="padding:8px 10px;text-align:center;white-space:nowrap;vertical-align:top">
           ${s.isCurrent ? '<span style="color:var(--muted);font-size:11px">Aktif</span>' : `<button type="button" class="btn sec2 sm" style="color:#dc2626" onclick="kickSession('${esc(s.id)}')">Paksa Logout</button>`}
         </td>
       </tr>
@@ -5163,8 +5163,8 @@ function drawPembobolan(d, sessions, cfg) {
         <td style="padding:8px 10px;text-align:center"><b>${Number(r.attempt || 1)}x</b></td>
         <td style="padding:8px 10px;text-align:center"><span class="badge ${badgeCls}">${esc(r.status || '-')}</span></td>
         <td style="padding:8px 10px;font-family:monospace;font-size:12px">${esc(r.ip || '-')}</td>
-        <td style="padding:8px 10px;font-size:12px"><div>${esc(r.lokasi || '-')}</div><div>${coordHTML}</div></td>
-        <td style="padding:8px 10px;font-size:11.5px;color:var(--muted);max-width:220px;word-break:break-word">${esc(r.device || '-')}</td>
+        <td style="padding:8px 10px;font-size:12px;min-width:170px;max-width:240px;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.4;vertical-align:top"><div>${esc(r.lokasi || '-')}</div><div>${coordHTML}</div></td>
+        <td style="padding:8px 10px;font-size:11.5px;color:var(--muted);min-width:180px;max-width:260px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;text-align:left;line-height:1.4;vertical-align:top">${esc(r.device || '-')}</td>
       </tr>
     `;
   }).join('') : '<tr><td colspan="8" style="padding:18px;text-align:center;color:var(--muted)">Belum ada catatan percobaan salah kata sandi.</td></tr>';
