@@ -1296,7 +1296,8 @@ async function dispatchApi_(req, db, token, fn, args) {
     case 'webauthnRegOptions': {
       const chalId = crypto.randomBytes(16).toString('hex');
       const challenge = crypto.randomBytes(32).toString('base64url');
-      const host = str_(req && req.headers && req.headers.host).split(':')[0] || 'localhost';
+      const rawHost = str_(req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host));
+      const host = (rawHost.split(',')[0].trim().split(':')[0]) || 'localhost';
       if (db.setSetting) {
         await db.setSetting('wa_chal:' + chalId, JSON.stringify({ challenge, username: u.username, rpId: host, exp: Date.now() + 300000 }));
       }
@@ -1731,10 +1732,18 @@ async function webauthnAuthOptions_(db, username, req) {
     const pks = await getPasskeys_(db, uname);
     if (!pks.length) throw new Error('Akun ini belum mendaftarkan Passkey (Sidik Jari / Face ID).');
     allowIds = pks.map(k => k.id);
+  } else {
+    const activeUsers = (await readUsers_(db)).filter(x => x.aktif);
+    for (const u of activeUsers) {
+      const pks = await getPasskeys_(db, u.username);
+      pks.forEach(k => { if (k && k.id) allowIds.push(k.id); });
+    }
+    if (!allowIds.length) throw new Error('Belum ada akun yang mendaftarkan Passkey (Sidik Jari / Face ID). Masuk dengan sandi dulu lalu daftar di menu Keamanan Akun.');
   }
   const chalId = crypto.randomBytes(16).toString('hex');
   const challenge = crypto.randomBytes(32).toString('base64url');
-  const host = str_(req && req.headers && req.headers.host).split(':')[0] || 'localhost';
+  const rawHost = str_(req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host));
+  const host = (rawHost.split(',')[0].trim().split(':')[0]) || 'localhost';
   if (db.setSetting) {
     await db.setSetting('wa_chal:' + chalId, JSON.stringify({ challenge, username: uname || '', rpId: host, exp: Date.now() + 300000 }));
   }
@@ -1752,23 +1761,24 @@ async function webauthnAuthVerify_(db, p, req) {
   await db.setSetting('wa_chal:' + str_(p.chalId), '');
 
   const users = await readUsers_(db);
-  const credId = str_(p.id);
+  const normId = s => str_(s).replace(/=+$/g, '');
+  const credId = normId(p.id);
   let u = null, cred = null;
   if (ch.username) {
     u = users.find(x => x.username === ch.username);
-    if (u) cred = (await getPasskeys_(db, u.username)).find(k => k.id === credId);
+    if (u) cred = (await getPasskeys_(db, u.username)).find(k => normId(k.id) === credId);
   } else {
     const uh = str_(p.userHandle) ? Buffer.from(str_(p.userHandle), 'base64url').toString('utf8') : '';
     if (uh) {
       const cand = users.find(x => x.username === uh);
       if (cand) {
-        const hit = (await getPasskeys_(db, cand.username)).find(k => k.id === credId);
+        const hit = (await getPasskeys_(db, cand.username)).find(k => normId(k.id) === credId);
         if (hit) { u = cand; cred = hit; }
       }
     }
     if (!u) {
       for (const cand of users) {
-        const hit = (await getPasskeys_(db, cand.username)).find(k => k.id === credId);
+        const hit = (await getPasskeys_(db, cand.username)).find(k => normId(k.id) === credId);
         if (hit) { u = cand; cred = hit; break; }
       }
     }

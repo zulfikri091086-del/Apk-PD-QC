@@ -3774,18 +3774,21 @@ const bufToB64u = buf => {
 };
 
 async function doPasskeyLogin(){
+  if (IN_GAS) return authErr('Login Sidik Jari / Face ID (Passkey) hanya tersedia pada versi Vercel (HTTPS langsung), karena iframe Google Apps Script memblokir WebAuthn.');
   if (!window.PublicKeyCredential) return authErr('Browser ini belum mendukung Passkey (WebAuthn).');
   if (!$('#a_loc_chk')?.checked && !S_LOGIN_GEO) return authErr('Centang "Aktifkan Lokasi Perangkat (Wajib)" terlebih dahulu.');
   const u = ($('#a_u')?.value || '').trim();
   const b = $('#a_pk');
   if (b) { b.disabled = true; b.textContent = 'Menunggu verifikasi biometrik...'; }
   try {
-    const geo = S_LOGIN_GEO || await getRequiredGeo();
+    const [geo, opt] = await Promise.all([
+      S_LOGIN_GEO ? Promise.resolve(S_LOGIN_GEO) : getRequiredGeo(),
+      raw('webauthnAuthOptions', u)
+    ]);
     S_LOGIN_GEO = geo;
-    const opt = await raw('webauthnAuthOptions', u);
     const pubKeyOpt = {
       challenge: b64uToBuf(opt.challenge),
-      rpId: opt.rpId,
+      rpId: opt.rpId || location.hostname,
       userVerification: 'preferred',
       timeout: 60000
     };
@@ -3793,9 +3796,10 @@ async function doPasskeyLogin(){
       pubKeyOpt.allowCredentials = opt.allowIds.map(id => ({ type: 'public-key', id: b64uToBuf(id) }));
     }
     const cred = await navigator.credentials.get({ publicKey: pubKeyOpt });
+    if (!cred) throw new Error('Verifikasi Sidik Jari / Face ID dibatalkan.');
     const res = await raw('webauthnAuthVerify', {
       chalId: opt.chalId,
-      id: cred.id,
+      id: cred.id || bufToB64u(cred.rawId),
       userHandle: cred.response.userHandle ? bufToB64u(cred.response.userHandle) : '',
       clientDataJSON: bufToB64u(cred.response.clientDataJSON),
       authenticatorData: bufToB64u(cred.response.authenticatorData),
@@ -3804,7 +3808,10 @@ async function doPasskeyLogin(){
     });
     await enter(res);
   } catch (e) {
-    authErr(e.message || String(e));
+    const msg = (e && e.name === 'NotAllowedError')
+      ? 'Verifikasi Sidik Jari / Face ID dibatalkan atau Passkey belum terdaftar di perangkat ini.'
+      : (e && e.message) ? e.message : String(e);
+    authErr(msg);
   } finally {
     if (b) { b.disabled = false; b.textContent = 'Masuk dengan Sidik Jari / Face ID (Passkey)'; }
   }
@@ -5006,7 +5013,7 @@ async function registerPasskey() {
           { type: 'public-key', alg: -257 }
         ],
         excludeCredentials: (opt.excludeIds || []).map(id => ({ type: 'public-key', id: b64uToBuf(id) })),
-        authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+        authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' },
         timeout: 60000
       }
     });
@@ -5016,7 +5023,7 @@ async function registerPasskey() {
     const label = prompt('Beri nama perangkat Passkey ini (mis. HP Zul / Laptop UTD):', 'Perangkat Ini') || 'Perangkat Ini';
     await gs('webauthnRegVerify', {
       chalId: opt.chalId,
-      id: cred.id,
+      id: cred.id || bufToB64u(cred.rawId),
       clientDataJSON: bufToB64u(cred.response.clientDataJSON),
       publicKeySpki: bufToB64u(spki),
       alg,
