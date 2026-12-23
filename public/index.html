@@ -2289,8 +2289,11 @@ function renderRekap(){
     if(!roomAccess(r)) return '';
     if(r==='qc'){
       let qOpts='';
-      if(isAdmin()||can('qc:mk_pertama')||can('qc:mk_akhir')||can('qc:data')||can('qc:laporan')) qOpts+=`<option value="qc_mk">QC Makroskopis (Pertama &amp; 34 Hari)</option>`;
-      if(isAdmin()||can('qc:qc_pertama')||can('qc:qc_akhir')||can('qc:data')||can('qc:laporan')) qOpts+=`<option value="qc_hem">QC Hemolisis (Pertama &amp; 34 Hari)</option>`;
+      const hasMk=isAdmin()||can('qc:makroskopis')||can('qc:mk_pertama')||can('qc:mk_akhir')||can('qc:data')||can('qc:laporan');
+      const hasQc=isAdmin()||can('qc:hemolisis')||can('qc:qc_pertama')||can('qc:qc_akhir')||can('qc:data')||can('qc:laporan');
+      if(hasMk) qOpts+=`<option value="qc_mk">Print Makroskopis (PMK 91/2015)</option>`;
+      if(hasQc) qOpts+=`<option value="qc_hem">Print QC Hemolisis (H-2 Expired)</option>`;
+      if(hasMk||hasQc) qOpts+=`<option value="qc_full">Print Lengkap (Gabungan Makroskopis &amp; QC)</option>`;
       if(isAdmin()||can('suhu:qc')||roomAccess('qc')) qOpts+=`<option value="suhu:qc">Rekap Pencatatan Suhu (QC Produk Darah)</option>`;
       return qOpts?`<optgroup label="${RUANG.qc}">${qOpts}</optgroup>`:'';
     }
@@ -2340,17 +2343,56 @@ async function loadRekap(){
     }
     return;
   }
-  if(key==='qc_mk'||key==='qc_hem'){
+  if(key==='qc_mk'||key==='qc_hem'||key==='qc_full'){
     if(from&&to&&from>to) return toast('Tanggal awal melebihi tanggal akhir',true);
     $('#paperHost').innerHTML='<div class="loading"><div class="spin"></div></div>';
     try{
       const res=await gs('qcGetAll');
-      const rows=(key==='qc_mk'?(res.mk||[]):(res.qc||[])).filter(r=>(!from||String(r.tanggal||'')>=from)&&(!to||String(r.tanggal||'')<=to));
       const pj=KASIE.qc||(res.cfg&&res.cfg.penanggungJawab)||'PenJab Mutu';
-      const title=key==='qc_mk'?'REKAP PEMERIKSAAN MAKROSKOPIS QC':'REKAP PEMERIKSAAN QC HEMOLISIS';
-      const head=key==='qc_mk'?'<th>No</th><th>Tahap</th><th>Tanggal</th><th>No Kantong</th><th>Komponen</th><th>Gol.</th><th>Penimbangan</th><th>Hemolisis MK</th><th>Keterangan</th><th>Pemeriksa</th>':'<th>No</th><th>Tahap</th><th>Tanggal</th><th>No Kantong</th><th>Komponen</th><th>Hb</th><th>Hct</th><th>Hb Low</th><th>Hemolisis (%)</th><th>Kesimpulan</th>';
-      const body=rows.length?rows.map((r,i)=>key==='qc_mk'?`<tr><td>${i+1}</td><td>${r.jenis==='Akhir'?'34 Hari':'Pertama'}</td><td>${esc(fmt(r.tanggal))}</td><td>${esc(r.no_kantong)}</td><td>${esc(r.komponen)}</td><td>${esc((r.golda||'-')+(r.rhesus==='Positif'?'+':r.rhesus==='Negatif'?'-':''))}</td><td>${esc(r.penimbangan||'-')} g</td><td>${esc(r.hemolisis_mk||'-')}</td><td>${esc(r.keterangan||'-')}</td><td>${esc(r.pemeriksa||'-')}</td></tr>`:`<tr><td>${i+1}</td><td>${r.jenis==='Akhir'?'34 Hari':'Pertama'}</td><td>${esc(fmt(r.tanggal))}</td><td>${esc(r.no_kantong)}</td><td>${esc(r.komponen)}</td><td>${esc(r.hb)}</td><td>${esc(r.hct)}</td><td>${esc(r.hb_low)}</td><td>${esc(r.nilai_hemolisis)}%</td><td>${esc(r.kesimpulan)}</td></tr>`).join(''):`<tr><td colspan="10">Tidak ada data pada periode ini</td></tr>`;
-      $('#paperHost').innerHTML=`<div class="card"><div class="paper"><h3 style="text-align:center;margin:0 0 4px">${title}</h3><p style="text-align:center;margin:0 0 14px;font-size:12px">Periode: ${from?fmt(from):'—'} s.d. ${to?fmt(to):'—'}</p><table class="rk"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table><div style="margin-top:24px;text-align:right;font-size:12px"><div>PenJab Mutu,</div><div style="margin-top:46px;font-weight:700">${esc(pj)}</div></div></div></div>`;
+      const inRange=r=>(!from||String(r.tanggal||'')>=from)&&(!to||String(r.tanggal||'')<=to);
+      const calcV=(b,k)=>(typeof qcCalcVol==='function')?qcCalcVol(b,k):'';
+      let title='', head='', body='', cols=10;
+      if(key==='qc_mk'){
+        const rows=(res.mk||[]).filter(inRange);
+        title='REKAP PEMERIKSAAN FISIK & MAKROSKOPIS PRODUK DARAH';
+        cols=14;
+        head='<th>No</th><th>Tanggal</th><th>No Kantong</th><th>Komponen</th><th>Gol. Darah</th><th>Tgl Sadap</th><th>Tgl Exp</th><th>Berat (g)</th><th>Volume (mL)</th><th>Warna Plasma</th><th>Bocor</th><th>Bekuan</th><th>Hemolisis MK</th><th>Pemeriksa</th>';
+        body=rows.length?rows.map((r,i)=>{
+          const vol=r.volume_ml||calcV(r.penimbangan,r.komponen);
+          return `<tr><td>${i+1}</td><td>${esc(fmt(r.tanggal))}</td><td><b>${esc(r.no_kantong)}</b></td><td>${esc(r.komponen)}</td><td>${esc((r.golda||'-')+(r.rhesus==='Positif'?'+':r.rhesus==='Negatif'?'-':''))}</td><td>${r.tgl_buat?esc(fmt(r.tgl_buat)):'-'}</td><td>${r.tgl_exp?esc(fmt(r.tgl_exp)):'-'}</td><td>${esc(r.penimbangan||'-')}</td><td>${esc(vol||'-')}</td><td>${esc(r.warna_plasma||'-')}</td><td>${esc(r.bocor_retak||'OK')}</td><td>${esc(r.bekuan_fibrin||'OK')}</td><td>${esc(r.hemolisis_mk||'-')}</td><td>${esc(r.pemeriksa||'-')}</td></tr>`;
+        }).join(''):`<tr><td colspan="${cols}">Tidak ada data pada periode ini</td></tr>`;
+      }else if(key==='qc_hem'){
+        const rows=(res.qc||[]).filter(inRange);
+        title='REKAP PEMERIKSAAN QC HEMOLISIS (H-2 EXPIRED)';
+        cols=12;
+        head='<th>No</th><th>Tgl QC</th><th>No Kantong</th><th>Komponen</th><th>Tgl Sadap</th><th>Tgl Exp</th><th>Hb</th><th>Hct</th><th>Hb Low</th><th>Hemolisis (%)</th><th>Standar</th><th>Kesimpulan</th>';
+        body=rows.length?rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(fmt(r.tanggal))}</td><td><b>${esc(r.no_kantong)}</b></td><td>${esc(r.komponen)}</td><td>${r.tgl_buat?esc(fmt(r.tgl_buat)):'-'}</td><td>${r.tgl_exp?esc(fmt(r.tgl_exp)):'-'}</td><td>${esc(r.hb)}</td><td>${esc(r.hct)}</td><td>${esc(r.hb_low)}</td><td>${esc(r.nilai_hemolisis)}%</td><td>&lt; ${esc(r.standar||'0.8')}%</td><td>${esc(r.kesimpulan)}</td></tr>`).join(''):`<tr><td colspan="${cols}">Tidak ada data pada periode ini</td></tr>`;
+      }else{
+        const map=new Map();
+        (res.mk||[]).forEach(m=>{
+          const k=String(m.no_kantong||'').trim().toLowerCase()||('mk_'+m.id);
+          map.set(k,{mk:m,qc:null,tanggal:m.tanggal,no_kantong:m.no_kantong,komponen:m.komponen});
+        });
+        (res.qc||[]).forEach(q=>{
+          const k=String(q.no_kantong||'').trim().toLowerCase();
+          if(k&&map.has(k)&&!map.get(k).qc){ map.get(k).qc=q; }
+          else map.set('qc_'+q.id,{mk:null,qc:q,tanggal:q.tanggal,no_kantong:q.no_kantong,komponen:q.komponen});
+        });
+        const rows=[...map.values()].filter(x=>{
+          const t1=x.mk&&x.mk.tanggal, t2=x.qc&&x.qc.tanggal;
+          return (t1&&inRange({tanggal:t1}))||(t2&&inRange({tanggal:t2}))||(!from&&!to);
+        }).sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
+        title='REKAP LENGKAP PEMERIKSAAN MAKROSKOPIS & QC HEMOLISIS';
+        cols=17;
+        head='<th>No</th><th>Tgl MK</th><th>No Kantong</th><th>Komponen</th><th>Gol.</th><th>Tgl Exp</th><th>Berat (g)</th><th>Vol (mL)</th><th>Warna Plasma</th><th>Bocor</th><th>Bekuan</th><th>Tgl QC</th><th>Hb</th><th>Hct</th><th>Hb Low</th><th>Hemolisis (%)</th><th>Kesimpulan</th>';
+        body=rows.length?rows.map((x,i)=>{
+          const m=x.mk||{}, q=x.qc||{};
+          const vol=m.volume_ml||calcV(m.penimbangan,m.komponen);
+          const gol=m.golda?(m.golda+(m.rhesus==='Positif'?'+':m.rhesus==='Negatif'?'-':'')):'-';
+          return `<tr><td>${i+1}</td><td>${m.tanggal?esc(fmt(m.tanggal)):'-'}</td><td><b>${esc(x.no_kantong||'-')}</b></td><td>${esc(x.komponen||'-')}</td><td>${esc(gol)}</td><td>${(m.tgl_exp||q.tgl_exp)?esc(fmt(m.tgl_exp||q.tgl_exp)):'-'}</td><td>${esc(m.penimbangan||'-')}</td><td>${esc(vol||'-')}</td><td>${esc(m.warna_plasma||'-')}</td><td>${esc(m.bocor_retak||'-')}</td><td>${esc(m.bekuan_fibrin||'-')}</td><td>${q.tanggal?esc(fmt(q.tanggal)):'-'}</td><td>${esc(q.hb||'-')}</td><td>${esc(q.hct||'-')}</td><td>${esc(q.hb_low||'-')}</td><td>${q.nilai_hemolisis?esc(q.nilai_hemolisis)+'%':'-'}</td><td>${esc(q.kesimpulan||'Belum QC')}</td></tr>`;
+        }).join(''):`<tr><td colspan="${cols}">Tidak ada data pada periode ini</td></tr>`;
+      }
+      $('#paperHost').innerHTML=`<div class="card"><div class="paper qc-sheet"><div class="qc-rpt-head"><h3>${title}</h3><p>UDD PMI Kota Banda Aceh · Periode: ${from?fmt(from):'—'} s.d. ${to?fmt(to):'—'}</p></div><table class="rk"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table><div style="margin-top:24px;text-align:right;font-size:12px"><div>PenJab Mutu,</div><div style="margin-top:46px;font-weight:700">${esc(pj)}</div></div></div></div>`;
     }catch(e){$('#paperHost').innerHTML=`<div class="card"><div class="empty">Gagal memuat rekap QC: ${esc(e.message||e)}</div></div>`}
     return;
   }
