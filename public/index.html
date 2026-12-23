@@ -907,7 +907,7 @@ const NAV=[
  {v:'dashboard',l:'Dashboard',i:'dash'},
  {g:'komponen',items:['imltd','komponen','stok','suhu:komponen']},
  {g:'servis',items:['pasien','cari','distribusi','terima','suhu:servis','rekap_ps_dist']},
- {g:'qc',items:['qc:mk_group','qc:qc_group','suhu:qc','qc:data','qc:laporan','qc:pengaturan']},
+ {g:'qc',items:['qc:makroskopis','qc:hemolisis','suhu:qc','qc:data','qc:laporan','qc:pengaturan']},
  {h:'Pengaturan & Laporan'},
  {v:'petugas',l:'Kelola Petugas',i:'petugas'},
  {v:'rs',l:'Kelola RS / UTD (Distribusi)',i:'rs'},
@@ -1016,8 +1016,8 @@ function buildNav(){
     }else{
       const t=THEME[n.g],dat=n.g!=='qc'&&allowedView('data:'+n.g);
       const items=n.items.filter(k=>{
-        if(k==='qc:mk_group') return allowedView('qc:mk_pertama')||allowedView('qc:mk_akhir');
-        if(k==='qc:qc_group') return allowedView('qc:qc_pertama')||allowedView('qc:qc_akhir');
+        if(k==='qc:makroskopis') return allowedView('qc:makroskopis')||allowedView('qc:mk_pertama')||allowedView('qc:mk_akhir');
+        if(k==='qc:hemolisis') return allowedView('qc:hemolisis')||allowedView('qc:qc_pertama')||allowedView('qc:qc_akhir');
         return allowedView(k);
       });
       if(!items.length&&!dat) return;
@@ -1027,18 +1027,6 @@ function buildNav(){
       h+=`<div class="grp th-${t}"><button type="button" class="grp-btn" id="navbtn_${n.g}" aria-expanded="${open}" onclick="toggleNavGrp('${n.g}')"><div><h4>${RUANG[n.g]}</h4><small>${subLabel}</small></div><span class="grp-arrow">▾</span></button></div>`;
       h+=`<div class="nav-grp-body${open?'':' collapsed'}" id="navgrp_${n.g}">`;
       items.forEach(k=>{
-        if(k==='qc:mk_group'||k==='qc:qc_group'){
-          const isMk=k==='qc:mk_group';
-          const lbl=isMk?'Input Makroskopis':'Input QC';
-          const c1=isMk?'qc:mk_pertama':'qc:qc_pertama', c2=isMk?'qc:mk_akhir':'qc:qc_akhir';
-          const subOpen=!!S.openSub[k];
-          h+=`<button type="button" class="nav nav-sub-btn th-${t}" id="navsubbtn_${k}" aria-expanded="${subOpen}" onclick="toggleNavSub('${k}')"><span style="display:flex;align-items:center;gap:12px">${ic('qc')}<span>${lbl}</span></span><span class="grp-arrow">▾</span></button>`;
-          h+=`<div class="nav-sub-body${subOpen?'':' collapsed'}" id="navsub_${k}">`;
-          if(allowedView(c1)) h+=`<button class="nav nav-sub-item th-${t}" data-v="${c1}" onclick="go('${c1}')"><span>• Pertama</span></button>`;
-          if(allowedView(c2)) h+=`<button class="nav nav-sub-item th-${t}" data-v="${c2}" onclick="go('${c2}')"><span>• Setelah 34 Hari</span></button>`;
-          h+=`</div>`;
-          return;
-        }
         if(k.startsWith('qc:')){
           const qico=k==='qc:data'?'data':(k==='qc:laporan'?'rekap':(k==='qc:pengaturan'?'gear':'qc'));
           h+=`<button class="nav th-${t}" data-v="${k}" onclick="go('${k}')">${ic(qico)}<span>${esc(menuLabel(k))}</span></button>`;
@@ -1079,13 +1067,11 @@ function go(v){
   window.scrollTo(0,0);
   let title='',sub='',fn=null;
   if(v==='dashboard'){title='Dashboard';sub='Ringkasan aktivitas seluruh ruangan sesuai hak akses';fn=()=>renderDashboard()}
-  else if(v==='qc:mk_pertama'){title='Input Makroskopis · Pertama';sub=RUANG.qc+' · Pemeriksaan Pertama';fn=()=>renderQcMk('Pertama')}
-  else if(v==='qc:mk_akhir'){title='Input Makroskopis · Setelah 34 Hari';sub=RUANG.qc+' · Pemeriksaan Setelah 34 Hari';fn=()=>renderQcMk('Akhir')}
-  else if(v==='qc:qc_pertama'){title='Input QC · Pertama';sub=RUANG.qc+' · QC Hemolisis Pertama';fn=()=>renderQcHem('Pertama')}
-  else if(v==='qc:qc_akhir'){title='Input QC · Setelah 34 Hari';sub=RUANG.qc+' · QC Hemolisis Setelah 34 Hari';fn=()=>renderQcHem('Akhir')}
-  else if(v==='qc:data'){title='Data Pemeriksaan QC';sub=RUANG.qc+' · Pemeriksaan Pertama & Setelah 34 Hari';fn=()=>renderQcData()}
+  else if(v==='qc:makroskopis'||v==='qc:mk_pertama'||v==='qc:mk_akhir'){title='Input Makroskopis';sub=RUANG.qc+' · Pemeriksaan Fisik & Makroskopis (PMK 91/2015)';fn=()=>renderQcMk()}
+  else if(v==='qc:hemolisis'||v==='qc:qc_pertama'||v==='qc:qc_akhir'){title='Input QC';sub=RUANG.qc+' · Pemeriksaan QC Hemolisis (H-2 Expired)';fn=()=>renderQcHem()}
+  else if(v==='qc:data'){title='Data Pemeriksaan QC';sub=RUANG.qc+' · Data Makroskopis & QC Hemolisis';fn=()=>renderQcData()}
   else if(v==='qc:laporan'){title='Laporan & Print QC';sub=RUANG.qc+' · Preview, Print, Excel & PDF';fn=()=>renderQcLaporan()}
-  else if(v==='qc:pengaturan'){title='Pengaturan QC';sub=RUANG.qc+' · Standar Hemolisis, Pemeriksa & Jenis Kantong';fn=()=>renderQcPengaturan()}
+  else if(v==='qc:pengaturan'){title='Pengaturan QC';sub=RUANG.qc+' · Standar Hemolisis, Komponen & Berat Jenis (BJ)';fn=()=>renderQcPengaturan()}
   else if(v.startsWith('suhu:')){const r=v.slice(5);title='Pencatatan Suhu';sub=RUANG[r]+' · Form Regulasi Pencatatan Suhu';fn=()=>renderSuhu(r)}
   else if(v.startsWith('data:')){const r=v.slice(5);title='Data '+RUANG[r].replace('Ruang ','');sub='Lihat, ubah, dan hapus data yang sudah tersimpan';fn=()=>renderData(r)}
   else if(v==='petugas'){title='Kelola Petugas';sub='Daftar petugas untuk dropdown di setiap form';fn=()=>renderPetugas()}
@@ -3899,7 +3885,7 @@ async function doPwd(){
 }
 
 /* ===================== Kelola Pengguna (admin) ===================== */
-const MLABEL={dashboard:'Dashboard',cari:'Cari Pasien',petugas:'Kelola Petugas',rs:'Kelola RS / UTD',rs_pasien:'Kelola RS Non Droping',kasie:'Kelola Kasie & Kabid',rekap:'Print Rekap',kinerja:'Kinerja Pengguna',storage:'Penyimpanan Database',dbsetting:'Pengaturan Database',backup:'Backup & Hapus Data',pembobolan:'Lihat Pembobolan Akun','qc:mk_pertama':'Input Makroskopis · Pertama','qc:mk_akhir':'Input Makroskopis · Setelah 34 Hari','qc:qc_pertama':'Input QC · Pertama','qc:qc_akhir':'Input QC · Setelah 34 Hari','suhu:qc':'Pencatatan Suhu (QC)','qc:data':'Data Pemeriksaan QC','qc:laporan':'Laporan & Print QC','qc:pengaturan':'Pengaturan QC'};
+const MLABEL={dashboard:'Dashboard',cari:'Cari Pasien',petugas:'Kelola Petugas',rs:'Kelola RS / UTD',rs_pasien:'Kelola RS Non Droping',kasie:'Kelola Kasie & Kabid',rekap:'Print Rekap',kinerja:'Kinerja Pengguna',storage:'Penyimpanan Database',dbsetting:'Pengaturan Database',backup:'Backup & Hapus Data',pembobolan:'Lihat Pembobolan Akun','qc:makroskopis':'Input Makroskopis','qc:hemolisis':'Input QC','qc:mk_pertama':'Input Makroskopis','qc:mk_akhir':'Input Makroskopis','qc:qc_pertama':'Input QC','qc:qc_akhir':'Input QC','suhu:qc':'Pencatatan Suhu (QC)','qc:data':'Data Pemeriksaan QC','qc:laporan':'Laporan & Print QC','qc:pengaturan':'Pengaturan QC'};
 function menuLabel(id){
   if(id==='data:komponen') return 'Data IMLTD & Komponen';
   if(id==='data:servis') return 'Data Servis & Distribusi';
@@ -3909,7 +3895,7 @@ const MGROUPS=[
  {t:'Umum',th:'indigo',m:['dashboard']},
  {t:RUANG.komponen,th:'teal',m:['imltd','komponen','stok','data:komponen']},
  {t:RUANG.servis,th:'rose',m:['pasien','cari','distribusi','terima','data:servis']},
- {t:RUANG.qc,th:'sky',m:['qc:mk_pertama','qc:mk_akhir','qc:qc_pertama','qc:qc_akhir','suhu:qc','qc:data','qc:laporan','qc:pengaturan']},
+ {t:RUANG.qc,th:'sky',m:['qc:makroskopis','qc:hemolisis','suhu:qc','qc:data','qc:laporan','qc:pengaturan']},
  {t:'Pengaturan & Laporan',th:'indigo',m:['petugas','rs','rs_pasien','kasie','rekap','kinerja','storage']}
 ];
 
@@ -5288,7 +5274,7 @@ const PRESETS={
  admin:{l:'Admin (akses penuh)'},
  komponen:{l:'Ruang IMLTD & Komponen',m:['dashboard','imltd','komponen','stok','data:komponen','rekap']},
  servis:{l:'Ruang Pasien Servis & Distribusi',m:['dashboard','pasien','cari','distribusi','terima','data:servis','rs_pasien','rekap']},
- qc:{l:'Ruang QC Produk Darah',m:['dashboard','qc:mk_pertama','qc:mk_akhir','qc:qc_pertama','qc:qc_akhir','suhu:qc','qc:data','qc:laporan','qc:pengaturan']},
+ qc:{l:'Ruang QC Produk Darah',m:['dashboard','qc:makroskopis','qc:hemolisis','suhu:qc','qc:data','qc:laporan','qc:pengaturan']},
  kustom:{l:'Kustom (atur menu satu per satu)'}
 };
 const sameSet=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
@@ -5387,6 +5373,17 @@ async function doDelUser(i){
 
 
 /* ===================== QC Produk Darah (High Security) ===================== */
+const QC_DEFAULT_BJ = {
+  'WB': 1.055, 'PRC': 1.080, 'PRC-B': 1.080, 'WE': 1.080,
+  'TC': 1.030, 'FFP': 1.030, 'AHF / Cryo': 1.030, 'LP': 1.030
+};
+const QC_WARNA_PLASMA = [
+  'Kuning Jernih (Normal)',
+  'Merah / Pink (Hemolisis)',
+  'Keruh / Putih Susu (Lipemik)',
+  'Kuning Pekat / Kecoklatan (Ikterik)',
+  'Hijau (Kehijauan)'
+];
 const S_QC = {
   mk: [],
   qc: [],
@@ -5395,23 +5392,60 @@ const S_QC = {
     pemeriksa: [],
     jenisKantong: ['Single', 'Double', 'Triple', 'Quadruple'],
     penanggungJawab: '',
-    komponenList: ['PRC', 'TC', 'FFP', 'WB', 'AHF / Cryo', 'LP'],
+    komponenBj: Object.assign({}, QC_DEFAULT_BJ),
+    komponenList: Object.keys(QC_DEFAULT_BJ),
     intervalSec: 60
   },
   loaded: false,
-  mkJenis: 'Pertama',
-  hemJenis: 'Pertama',
-  dataTab: 'Pertama',
   lastReportHTML: '',
   lastReportTitle: 'Laporan QC Produk Darah'
 };
+
+function qcGetBj(komp) {
+  const map = (S_QC.cfg && S_QC.cfg.komponenBj) || QC_DEFAULT_BJ;
+  const k = String(komp || '').trim();
+  if (map[k] && Number(map[k]) > 0) return Number(map[k]);
+  if (QC_DEFAULT_BJ[k]) return QC_DEFAULT_BJ[k];
+  return 1.055;
+}
+function qcCalcVol(beratGram, komp) {
+  const b = Number(beratGram);
+  const bj = qcGetBj(komp);
+  if (!b || b <= 0 || isNaN(b) || !bj) return '';
+  return String(Math.round((b / bj) * 10) / 10);
+}
+function qcWarnaOpts(selected) {
+  const list = QC_WARNA_PLASMA.slice();
+  if (selected && !list.includes(selected)) list.push(selected);
+  return list.map(w => `<option value="${esc(w)}"${w === selected ? ' selected' : ''}>${esc(w)}</option>`).join('');
+}
+function qcOkXOpts(selected) {
+  const v = selected === 'X' ? 'X' : 'OK';
+  return `<option value="OK"${v === 'OK' ? ' selected' : ''}>OK</option><option value="X"${v === 'X' ? ' selected' : ''}>X</option>`;
+}
+function qcGoldaOpts(selected) {
+  return '<option value="">-- Pilih --</option>' + GOLDA.map(g => `<option value="${esc(g)}"${g === selected ? ' selected' : ''}>${esc(g)}</option>`).join('');
+}
+function qcRhesusOpts(selected) {
+  return '<option value="">-- Pilih --</option>' + RH.map(r => `<option value="${esc(r)}"${r === selected ? ' selected' : ''}>${esc(r)}</option>`).join('');
+}
 
 async function ensureQcData(force) {
   if (S_QC.loaded && !force) return;
   const r = await gs('qcGetAll');
   S_QC.mk = Array.isArray(r.mk) ? r.mk : [];
   S_QC.qc = Array.isArray(r.qc) ? r.qc : [];
-  if (r.cfg) S_QC.cfg = Object.assign({}, S_QC.cfg, r.cfg);
+  if (r.cfg) {
+    S_QC.cfg = Object.assign({}, S_QC.cfg, r.cfg);
+    if (!S_QC.cfg.komponenBj || !Object.keys(S_QC.cfg.komponenBj).length) {
+      const kbj = {};
+      (S_QC.cfg.komponenList && S_QC.cfg.komponenList.length ? S_QC.cfg.komponenList : Object.keys(QC_DEFAULT_BJ)).forEach(k => {
+        kbj[k] = QC_DEFAULT_BJ[k] || 1.055;
+      });
+      S_QC.cfg.komponenBj = kbj;
+    }
+    S_QC.cfg.komponenList = Object.keys(S_QC.cfg.komponenBj);
+  }
   S_QC.loaded = true;
 }
 
@@ -5564,28 +5598,15 @@ function drawQcCharts(mk, qc, passCount, failCount) {
   $('#qcCh3Leg').innerHTML = `<span><i style="background:#2563eb"></i>Tidak Ada (${mkOk})</span><span><i style="background:#f59e0b"></i>Ada (${mkAda})</span>`;
 }
 
-/* ---------- Form Makroskopis (Pertama & Setelah 34 Hari) ---------- */
-async function renderQcMk(jenis) {
-  S_QC.mkJenis = jenis === 'Akhir' ? 'Akhir' : 'Pertama';
-  jenis = S_QC.mkJenis;
+/* ---------- Form Makroskopis (Tunggal · PMK No. 91/2015) ---------- */
+async function renderQcMk() {
   loading();
   try {
     await ensureQcData(false);
-    const isAkhir = jenis === 'Akhir';
-    const existingCur = S_QC.mk.filter(x => x.jenis === jenis);
-    const bagsPertama = S_QC.mk.filter(x => x.jenis === 'Pertama');
-    const curSet = new Set(existingCur.map(x => String(x.no_kantong || '').trim().toLowerCase()));
+    const existingAll = S_QC.mk || [];
     const dlList = [];
     const seenDl = new Set();
-    if (isAkhir) {
-      bagsPertama.forEach(b => {
-        const k = String(b.no_kantong || '').trim().toLowerCase();
-        if (!k || seenDl.has(k)) return;
-        seenDl.add(k);
-        dlList.push({ nk: b.no_kantong, label: `${curSet.has(k) ? '✓ Sudah diinput 34 Hari' : 'Belum 34 Hari'} · ${b.komponen || '-'} · ${fmt(b.tanggal)}` });
-      });
-    }
-    existingCur.forEach(b => {
+    existingAll.forEach(b => {
       const k = String(b.no_kantong || '').trim().toLowerCase();
       if (!k || seenDl.has(k)) return;
       seenDl.add(k);
@@ -5599,13 +5620,12 @@ async function renderQcMk(jenis) {
         <div class="hero" style="margin-bottom:10px">
           <div class="ico tone-sky">${ic('qc')}</div>
           <div>
-            <h2>Pemeriksaan Makroskopis (${isAkhir ? 'Setelah 34 Hari' : 'Pertama'})</h2>
-            <p>${isAkhir ? 'Pemeriksaan lanjutan dilakukan 34 hari setelah pemeriksaan pertama.' : 'Pemeriksaan fisik & makroskopis produk darah awal.'}</p>
+            <h2>Input Makroskopis Produk Darah</h2>
+            <p>Pemeriksaan fisik &amp; makroskopis sesuai Permenkes No. 91 Tahun 2015. Volume (mL) dihitung otomatis dari Berat (Gram) &divide; BJ komponen.</p>
           </div>
         </div>
-        ${isAkhir ? '<div class="qc-note" style="padding:7px 10px;font-size:12px">⏱ Pemeriksaan Setelah 34 Hari: pilih No. Kantong dari pemeriksaan pertama untuk mengisi data &amp; saran tanggal otomatis (+34 hari).</div>' : ''}
         <form id="qcMkForm" onsubmit="return false">
-          <fieldset class="qc-fset"><legend>A. Data Pemeriksaan</legend>
+          <fieldset class="qc-fset"><legend>A. Identitas Kantong Darah</legend>
             <div class="grid">
               <div class="fld s2"><label class="l" for="qmk_no">No</label><input id="qmk_no" name="no_urut" value="Otomatis" readonly></div>
               <div class="fld s3"><label class="l" for="qmk_tgl">Tgl Periksa <em>*</em></label><input id="qmk_tgl" name="tanggal" type="date" value="${todayISO()}" required></div>
@@ -5613,38 +5633,41 @@ async function renderQcMk(jenis) {
               <div class="fld s4"><label class="l" for="qmk_kantong">No. Kantong <em>*</em></label><input id="qmk_kantong" name="no_kantong" list="qmk_list" autocomplete="off" placeholder="Ketik / pilih No. Kantong" required><datalist id="qmk_list">${dlOpts}</datalist></div>
               <div class="fld s12" id="qmk_dup_wrap" style="display:none"><div id="qmk_dup_info" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:600"></div></div>
               <div class="fld s3"><label class="l" for="qmk_jenis">Jenis Kantong</label><select id="qmk_jenis" name="jenis_kantong">${qcJenisKantongOpts('')}</select></div>
-              <div class="fld s3"><label class="l" for="qmk_buat">Tgl Sadap</label><input id="qmk_buat" name="tgl_buat" type="date"></div>
+              <div class="fld s2"><label class="l" for="qmk_golda">Gol. Darah</label><select id="qmk_golda" name="golda">${qcGoldaOpts('')}</select></div>
+              <div class="fld s2"><label class="l" for="qmk_rhesus">Rhesus</label><select id="qmk_rhesus" name="rhesus">${qcRhesusOpts('')}</select></div>
+              <div class="fld s2"><label class="l" for="qmk_buat">Tgl Sadap</label><input id="qmk_buat" name="tgl_buat" type="date"></div>
               <div class="fld s3"><label class="l" for="qmk_exp">Tgl Exp</label><input id="qmk_exp" name="tgl_exp" type="date"></div>
-              <div class="fld s3"><label class="l" for="qmk_pem">Pemeriksa</label><select id="qmk_pem" name="pemeriksa">${qcPemeriksaOpts('')}</select></div>
-              <div class="fld s6"><span class="l">Golongan Darah</span>
-                <div class="qc-pills" role="radiogroup" aria-label="Golongan Darah">
-                  ${GOLDA.map(g => `<label class="qc-pill"><input type="radio" name="golda" value="${g}">${g}</label>`).join('')}
-                </div>
-              </div>
-              <div class="fld s6"><span class="l">Rhesus</span>
-                <div class="qc-pills" role="radiogroup" aria-label="Rhesus">
-                  ${RH.map(r => `<label class="qc-pill"><input type="radio" name="rhesus" value="${r}">${r}</label>`).join('')}
-                </div>
-              </div>
+              <div class="fld s4"><label class="l" for="qmk_pem">Pemeriksa</label><select id="qmk_pem" name="pemeriksa">${qcPemeriksaOpts('')}</select></div>
             </div>
           </fieldset>
-          <fieldset class="qc-fset"><legend>B. Fisik &amp; Hemolisis (Makroskopis)</legend>
+          <fieldset class="qc-fset"><legend>B. Pemeriksaan Fisik &amp; Makroskopis (PMK No. 91/2015)</legend>
             <div class="grid">
-              <div class="fld s2"><label class="l" for="qmk_timbang">Timbang (g)</label><input id="qmk_timbang" name="penimbangan" type="number" step="any"></div>
-              <div class="fld s2"><label class="l" for="qmk_mean">Mean (g)</label><input id="qmk_mean" name="mean_timbang" type="number" step="any"></div>
+              <div class="fld s3"><label class="l" for="qmk_timbang">Berat (Gram)</label><input id="qmk_timbang" name="penimbangan" type="number" step="any" placeholder="mis. 350"></div>
+              <div class="fld s3"><label class="l" for="qmk_vol">Volume (mL) <span id="qmk_bj_tag" style="font-weight:500;color:var(--muted)"></span></label><input id="qmk_vol" name="volume_ml" readonly placeholder="Otomatis dari Berat ÷ BJ"></div>
+              <div class="fld s3"><label class="l" for="qmk_warna">Warna Plasma</label><select id="qmk_warna" name="warna_plasma">${qcWarnaOpts('Kuning Jernih (Normal)')}</select></div>
               <div class="fld s3"><label class="l" for="qmk_hem">Hemolisis</label><select id="qmk_hem" name="hemolisis_mk"><option value="Tidak Ada">Tidak Ada</option><option value="Ada">Ada</option></select></div>
-              <div class="fld s2"><label class="l" for="qmk_mhem">Mean Hem.</label><input id="qmk_mhem" name="mean_hem" type="number" step="any"></div>
-              <div class="fld s3"><label class="l" for="qmk_ket">Keterangan</label><select id="qmk_ket" name="keterangan">${ketOpts.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div>
+              <div class="fld s3"><label class="l" for="qmk_bocor">Bocor / Retak</label><select id="qmk_bocor" name="bocor_retak">${qcOkXOpts('OK')}</select></div>
+              <div class="fld s3"><label class="l" for="qmk_bekuan">Bekuan / Fibrin</label><select id="qmk_bekuan" name="bekuan_fibrin">${qcOkXOpts('OK')}</select></div>
+              <div class="fld s6"><label class="l" for="qmk_ket">Keterangan</label><select id="qmk_ket" name="keterangan">${ketOpts.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div>
               <div class="fld s12" id="qmk_ket_wrap" style="display:none"><label class="l" for="qmk_ket_lain">Keterangan Tambahan</label><textarea id="qmk_ket_lain" name="ket_tambahan" rows="2"></textarea></div>
             </div>
           </fieldset>
           <div class="actions">
-            <button type="button" class="btn pri sm" id="btnQcMkSave" onclick="submitQcMk('${jenis}')">${ic('save')} Simpan Makroskopis</button>
-            <button type="button" class="btn sec2 sm" onclick="renderQcMk('${jenis}')">Reset</button>
+            <button type="button" class="btn pri sm" id="btnQcMkSave" onclick="submitQcMk()">${ic('save')} Simpan Makroskopis</button>
+            <button type="button" class="btn sec2 sm" onclick="renderQcMk()">Reset</button>
           </div>
         </form>
       </div>`;
 
+    const recalcVol = () => {
+      const komp = $('#qmk_komp').value;
+      const berat = $('#qmk_timbang').value;
+      const bj = komp ? qcGetBj(komp) : '';
+      $('#qmk_bj_tag').textContent = bj ? `(BJ: ${bj})` : '';
+      $('#qmk_vol').value = (komp && berat) ? qcCalcVol(berat, komp) : '';
+    };
+    $('#qmk_komp').addEventListener('change', recalcVol);
+    $('#qmk_timbang').addEventListener('input', recalcVol);
     $('#qmk_ket').addEventListener('change', e => {
       $('#qmk_ket_wrap').style.display = e.target.value === 'Lainnya' ? '' : 'none';
     });
@@ -5652,25 +5675,28 @@ async function renderQcMk(jenis) {
       const raw = ($('#qmk_kantong').value || '').trim();
       const val = raw.toLowerCase();
       const dupWrap = $('#qmk_dup_wrap'), dupInfo = $('#qmk_dup_info'), btn = $('#btnQcMkSave');
-      const dup = val ? existingCur.find(b => String(b.no_kantong || '').trim().toLowerCase() === val) : null;
+      const dup = val ? existingAll.find(b => String(b.no_kantong || '').trim().toLowerCase() === val) : null;
       if (dup) {
         if (dup.no_urut) $('#qmk_no').value = dup.no_urut;
         if (dup.tanggal) $('#qmk_tgl').value = dup.tanggal;
         if (dup.komponen) $('#qmk_komp').value = dup.komponen;
         if (dup.jenis_kantong) $('#qmk_jenis').value = dup.jenis_kantong;
+        if (dup.golda) $('#qmk_golda').value = dup.golda;
+        if (dup.rhesus) $('#qmk_rhesus').value = dup.rhesus;
         if (dup.tgl_buat) $('#qmk_buat').value = dup.tgl_buat;
         if (dup.tgl_exp) $('#qmk_exp').value = dup.tgl_exp;
         if (dup.pemeriksa) $('#qmk_pem').value = dup.pemeriksa;
-        document.querySelectorAll('#qcMkForm input[name="golda"]').forEach(r => { r.checked = (r.value === dup.golda); });
-        document.querySelectorAll('#qcMkForm input[name="rhesus"]').forEach(r => { r.checked = (r.value === dup.rhesus); });
         $('#qmk_timbang').value = dup.penimbangan || '';
-        $('#qmk_mean').value = dup.mean_timbang || '';
+        $('#qmk_vol').value = dup.volume_ml || qcCalcVol(dup.penimbangan, dup.komponen);
+        recalcVol();
+        if (dup.warna_plasma) $('#qmk_warna').value = dup.warna_plasma;
+        $('#qmk_bocor').value = dup.bocor_retak === 'X' ? 'X' : 'OK';
+        $('#qmk_bekuan').value = dup.bekuan_fibrin === 'X' ? 'X' : 'OK';
         $('#qmk_hem').value = dup.hemolisis_mk || 'Tidak Ada';
-        $('#qmk_mhem').value = dup.mean_hem || '';
         $('#qmk_ket').value = dup.keterangan || 'Memenuhi Syarat';
         $('#qmk_ket_lain').value = dup.ket_tambahan || '';
         $('#qmk_ket_wrap').style.display = ($('#qmk_ket').value === 'Lainnya') ? '' : 'none';
-        dupInfo.textContent = `⚠ No. Kantong "${dup.no_kantong}" SUDAH TERDATA pada Makroskopis (${isAkhir ? 'Setelah 34 Hari' : 'Pertama'}) tgl ${fmt(dup.tanggal)}. Data yang sudah ada ditampilkan di setiap kolom agar tidak terjadi input dobel.`;
+        dupInfo.textContent = `⚠ No. Kantong "${dup.no_kantong}" SUDAH TERDATA pada Makroskopis tgl ${fmt(dup.tanggal)}. Data yang sudah ada ditampilkan di setiap kolom agar tidak terjadi input dobel.`;
         dupWrap.style.display = '';
         btn.disabled = true;
         btn.textContent = 'Sudah Terdata (Cegah Dobel)';
@@ -5679,16 +5705,6 @@ async function renderQcMk(jenis) {
       dupWrap.style.display = 'none';
       btn.disabled = false;
       btn.innerHTML = `${ic('save')} Simpan Makroskopis`;
-      if (!isAkhir || !val) return;
-      const hit = bagsPertama.find(b => String(b.no_kantong || '').trim().toLowerCase() === val);
-      if (!hit) return;
-      if (hit.komponen) $('#qmk_komp').value = hit.komponen;
-      if (hit.jenis_kantong) $('#qmk_jenis').value = hit.jenis_kantong;
-      if (hit.tgl_buat) $('#qmk_buat').value = hit.tgl_buat;
-      if (hit.tgl_exp) $('#qmk_exp').value = hit.tgl_exp;
-      if (hit.tanggal) $('#qmk_tgl').value = qcAddDays(hit.tanggal, 34) || todayISO();
-      if (hit.golda) { const r = document.querySelector(`#qcMkForm input[name="golda"][value="${CSS.escape(hit.golda)}"]`); if (r) r.checked = true; }
-      if (hit.rhesus) { const r = document.querySelector(`#qcMkForm input[name="rhesus"][value="${CSS.escape(hit.rhesus)}"]`); if (r) r.checked = true; }
     };
     $('#qmk_kantong').addEventListener('change', checkMkKantong);
     $('#qmk_kantong').addEventListener('input', checkMkKantong);
@@ -5697,73 +5713,74 @@ async function renderQcMk(jenis) {
   }
 }
 
-async function submitQcMk(jenis) {
-  const f = $('#qcMkForm');
+async function submitQcMk() {
   const tanggal = $('#qmk_tgl').value, komponen = $('#qmk_komp').value, no_kantong = $('#qmk_kantong').value.trim();
   ['qmk_tgl', 'qmk_komp', 'qmk_kantong'].forEach(id => $('#' + id).removeAttribute('aria-invalid'));
   if (!tanggal) { $('#qmk_tgl').setAttribute('aria-invalid', 'true'); return toast('Tanggal pemeriksaan wajib diisi', true); }
   if (!komponen) { $('#qmk_komp').setAttribute('aria-invalid', 'true'); return toast('Komponen darah wajib dipilih', true); }
   if (!no_kantong) { $('#qmk_kantong').setAttribute('aria-invalid', 'true'); return toast('No. Kantong wajib diisi', true); }
-  if (S_QC.mk.some(b => b.jenis === jenis && String(b.no_kantong || '').trim().toLowerCase() === no_kantong.toLowerCase())) {
+  if (S_QC.mk.some(b => String(b.no_kantong || '').trim().toLowerCase() === no_kantong.toLowerCase())) {
     $('#qmk_kantong').setAttribute('aria-invalid', 'true');
-    return toast(`No. Kantong "${no_kantong}" sudah terdata pada Makroskopis (${jenis === 'Akhir' ? 'Setelah 34 Hari' : 'Pertama'})`, true);
+    return toast(`No. Kantong "${no_kantong}" sudah terdata pada Makroskopis`, true);
   }
 
-  const golda = (f.querySelector('input[name="golda"]:checked') || {}).value || '';
-  const rhesus = (f.querySelector('input[name="rhesus"]:checked') || {}).value || '';
+  const berat = $('#qmk_timbang').value;
+  const bj = qcGetBj(komponen);
+  const volMl = $('#qmk_vol').value || qcCalcVol(berat, komponen);
   const btn = $('#btnQcMkSave'); btn.disabled = true;
   try {
     await gs('qcSaveMk', {
-      jenis,
+      jenis: 'Utama',
       tanggal,
       komponen,
       no_kantong,
       jenis_kantong: $('#qmk_jenis').value,
-      golda,
-      rhesus,
+      golda: $('#qmk_golda').value,
+      rhesus: $('#qmk_rhesus').value,
       tgl_buat: $('#qmk_buat').value,
       tgl_exp: $('#qmk_exp').value,
-      penimbangan: $('#qmk_timbang').value,
-      mean_timbang: $('#qmk_mean').value,
+      penimbangan: berat,
+      volume_ml: volMl,
+      bj_komponen: String(bj),
+      warna_plasma: $('#qmk_warna').value,
+      bocor_retak: $('#qmk_bocor').value,
+      bekuan_fibrin: $('#qmk_bekuan').value,
       keterangan: $('#qmk_ket').value,
       ket_tambahan: $('#qmk_ket_lain').value,
       hemolisis_mk: $('#qmk_hem').value,
-      mean_hem: $('#qmk_mhem').value,
       pemeriksa: $('#qmk_pem').value
     });
     S_QC.loaded = false;
-    toast('Data Makroskopis (' + jenis + ') berhasil disimpan');
-    renderQcMk(jenis);
+    toast('Data Makroskopis berhasil disimpan');
+    renderQcMk();
   } catch (e) {
     toast('Gagal menyimpan: ' + (e.message || e), true);
     btn.disabled = false;
   }
 }
 
-/* ---------- Form QC Hemolisis (Pertama & Setelah 34 Hari) ---------- */
-async function renderQcHem(jenis) {
-  S_QC.hemJenis = jenis === 'Akhir' ? 'Akhir' : 'Pertama';
-  jenis = S_QC.hemJenis;
+/* ---------- Form QC Hemolisis (Tunggal · H-2 Sebelum Expired) ---------- */
+async function renderQcHem() {
   loading();
   try {
     await ensureQcData(false);
-    const isAkhir = jenis === 'Akhir';
-    const existingHem = S_QC.qc.filter(x => x.jenis === jenis);
+    const existingHem = S_QC.qc || [];
     const hemSet = new Set(existingHem.map(x => String(x.no_kantong || '').trim().toLowerCase()));
-    const mkList = S_QC.mk.filter(x => x.jenis === jenis);
+    const mkList = S_QC.mk || [];
     const dlHem = [];
     const seenHem = new Set();
     mkList.forEach(b => {
       const k = String(b.no_kantong || '').trim().toLowerCase();
       if (!k || seenHem.has(k)) return;
       seenHem.add(k);
-      dlHem.push({ nk: b.no_kantong, label: `${hemSet.has(k) ? '✓ Sudah diinput QC' : 'Belum QC'} · ${b.komponen || '-'} · ${fmt(b.tanggal)}` });
+      const expTxt = b.tgl_exp ? ` · Exp ${fmt(b.tgl_exp)}` : '';
+      dlHem.push({ nk: b.no_kantong, label: `${hemSet.has(k) ? '✓ Sudah QC' : 'Belum QC'} · ${b.komponen || '-'}${expTxt}` });
     });
     existingHem.forEach(q => {
       const k = String(q.no_kantong || '').trim().toLowerCase();
       if (!k || seenHem.has(k)) return;
       seenHem.add(k);
-      dlHem.push({ nk: q.no_kantong, label: `✓ Sudah diinput QC · ${q.komponen || '-'} · ${fmt(q.tanggal)}` });
+      dlHem.push({ nk: q.no_kantong, label: `✓ Sudah QC · ${q.komponen || '-'} · ${fmt(q.tanggal)}` });
     });
     const dlOpts = dlHem.map(d => `<option value="${esc(d.nk)}">${esc(d.label)}</option>`).join('');
     const std = S_QC.cfg.standarHemolisis || 0.8;
@@ -5773,30 +5790,33 @@ async function renderQcHem(jenis) {
         <div class="hero" style="margin-bottom:10px">
           <div class="ico tone-sky">${ic('qc')}</div>
           <div>
-            <h2>Input QC Hemolisis (${isAkhir ? 'Setelah 34 Hari' : 'Pertama'})</h2>
-            <p>${isAkhir ? 'Pemeriksaan lanjutan dilakukan 34 hari setelah pemeriksaan pertama.' : 'Perhitungan persentase hemolisis terhadap standar mutu.'}</p>
+            <h2>Input QC Hemolisis</h2>
+            <p>Pemeriksaan QC dilakukan <b>2 hari sebelum kadaluarsa (H-2 Exp)</b>. Pilih No. Kantong dari data Makroskopis untuk memuat datanya otomatis.</p>
           </div>
         </div>
-        ${isAkhir ? '<div class="qc-note" style="padding:7px 10px;font-size:12px">⏱ Pemeriksaan Setelah 34 Hari: tanggal disarankan otomatis (+34 hari) bila data Pertama ditemukan.</div>' : ''}
+        <div class="qc-note" style="padding:7px 10px;font-size:12px">⏱ Jadwal pemeriksaan QC: <b>2 hari sebelum tanggal Expired (H-2)</b>. Saat No. Kantong dipilih, data Makroskopis &amp; saran tanggal H-2 otomatis terisi.</div>
         <form id="qcHemForm" onsubmit="return false">
           <div class="grid">
-            <div class="fld s3"><label class="l" for="qqc_tgl">Tgl Periksa <em>*</em></label><input id="qqc_tgl" type="date" value="${todayISO()}" required></div>
             <div class="fld s3"><label class="l" for="qqc_kantong">No. Kantong <em>*</em></label><input id="qqc_kantong" list="qqc_list" autocomplete="off" placeholder="Pilih / ketik No. Kantong" required><datalist id="qqc_list">${dlOpts}</datalist></div>
+            <div class="fld s3"><label class="l" for="qqc_tgl">Tgl Periksa QC (H-2 Exp) <em>*</em></label><input id="qqc_tgl" type="date" value="${todayISO()}" required></div>
             <div class="fld s3"><label class="l" for="qqc_komp">Komponen <em>*</em></label><select id="qqc_komp" required>${qcKompOpts('')}</select></div>
             <div class="fld s3"><label class="l" for="qqc_buat">Tgl Sadap</label><input id="qqc_buat" type="date"></div>
+            <div class="fld s3"><label class="l" for="qqc_exp">Tgl Exp</label><input id="qqc_exp" type="date"></div>
+            <div class="fld s3"><label class="l" for="qqc_golda">Gol. Darah &amp; Rh</label><input id="qqc_golda" readonly placeholder="Dari Makroskopis"></div>
+            <div class="fld s3"><label class="l" for="qqc_berat">Berat / Volume</label><input id="qqc_berat" readonly placeholder="Dari Makroskopis"></div>
+            <div class="fld s3"><label class="l" for="qqc_pem">Pemeriksa MK</label><input id="qqc_pem" readonly placeholder="Dari Makroskopis"></div>
             <div class="fld s12" id="qqc_dup_wrap" style="display:none"><div id="qqc_dup_info" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:600"></div></div>
             <div class="fld s12" id="qqc_mk_wrap" style="display:none"><div id="qqc_mk_info" class="qc-mkinfo"></div></div>
-            <div class="fld s3"><label class="l" for="qqc_exp">Tgl Exp</label><input id="qqc_exp" type="date"></div>
-            <div class="fld s3"><label class="l" for="qqc_hb">Nilai Hb (g/dL) <em>*</em></label><input id="qqc_hb" type="number" step="any" required></div>
-            <div class="fld s3"><label class="l" for="qqc_hct">Hct (%) <em>*</em></label><input id="qqc_hct" type="number" step="any" required></div>
-            <div class="fld s3"><label class="l" for="qqc_hblow">Hb Low (g/dL) <em>*</em></label><input id="qqc_hblow" type="number" step="any" required></div>
+            <div class="fld s4"><label class="l" for="qqc_hb">Nilai Hb (g/dL) <em>*</em></label><input id="qqc_hb" type="number" step="any" required></div>
+            <div class="fld s4"><label class="l" for="qqc_hct">Hematokrit / Hct (%) <em>*</em></label><input id="qqc_hct" type="number" step="any" required></div>
+            <div class="fld s4"><label class="l" for="qqc_hblow">Nilai Plasma Low Hb (g/dL) <em>*</em></label><input id="qqc_hblow" type="number" step="any" required></div>
             <div class="fld s3"><label class="l" for="qqc_val">Hemolisis (%)</label><input id="qqc_val" readonly></div>
-            <div class="fld s3"><label class="l" for="qqc_std">Standar (%)</label><input id="qqc_std" value="${esc(std)}" readonly></div>
+            <div class="fld s3"><label class="l" for="qqc_std">Standar (&lt; %)</label><input id="qqc_std" value="${esc(std)}" readonly></div>
             <div class="fld s6"><span class="l">Kesimpulan</span><div id="qqc_kes" class="badge" style="margin-top:4px">-</div></div>
           </div>
           <div class="actions" style="margin-top:12px">
-            <button type="button" class="btn pri sm" id="btnQcHemSave" onclick="submitQcHem('${jenis}')">${ic('save')} Simpan QC</button>
-            <button type="button" class="btn sec2 sm" onclick="renderQcHem('${jenis}')">Reset</button>
+            <button type="button" class="btn pri sm" id="btnQcHemSave" onclick="submitQcHem()">${ic('save')} Simpan QC</button>
+            <button type="button" class="btn sec2 sm" onclick="renderQcHem()">Reset</button>
           </div>
         </form>
       </div>`;
@@ -5824,9 +5844,18 @@ async function renderQcHem(jenis) {
       const dup = val ? existingHem.find(q => String(q.no_kantong || '').trim().toLowerCase() === val) : null;
       const hit = val ? mkList.find(b => String(b.no_kantong || '').trim().toLowerCase() === val) : null;
       if (hit) {
-        $('#qqc_mk_info').textContent = `✓ Data Makroskopis ditemukan: ${hit.komponen} · Gol. ${hit.golda || '-'} ${hit.rhesus || ''} · Pemeriksa: ${hit.pemeriksa || '-'}`;
+        const gol = (hit.golda || '-') + (hit.rhesus === 'Positif' ? '+' : hit.rhesus === 'Negatif' ? '-' : (hit.rhesus ? ' ' + hit.rhesus : ''));
+        const vol = hit.volume_ml || qcCalcVol(hit.penimbangan, hit.komponen);
+        $('#qqc_golda').value = gol;
+        $('#qqc_berat').value = (hit.penimbangan ? hit.penimbangan + ' g' : '-') + (vol ? ' / ' + vol + ' mL' : '');
+        $('#qqc_pem').value = hit.pemeriksa || '-';
+        const h2 = hit.tgl_exp ? qcAddDays(hit.tgl_exp, -2) : '';
+        $('#qqc_mk_info').textContent = `✓ Data Makroskopis: ${hit.komponen || '-'} · Gol ${gol} · Warna Plasma: ${hit.warna_plasma || '-'} · Bocor/Retak: ${hit.bocor_retak || 'OK'} · Bekuan/Fibrin: ${hit.bekuan_fibrin || 'OK'}${h2 ? ' · Jadwal QC H-2 Exp: ' + fmt(h2) : ''}`;
         wrap.style.display = '';
       } else {
+        $('#qqc_golda').value = '';
+        $('#qqc_berat').value = '';
+        $('#qqc_pem').value = '';
         wrap.style.display = 'none';
       }
       if (dup) {
@@ -5838,7 +5867,7 @@ async function renderQcHem(jenis) {
         $('#qqc_hct').value = dup.hct || '';
         $('#qqc_hblow').value = dup.hb_low || '';
         recalc();
-        dupInfo.textContent = `⚠ No. Kantong "${dup.no_kantong}" SUDAH TERDATA pada QC Hemolisis (${isAkhir ? 'Setelah 34 Hari' : 'Pertama'}) tgl ${fmt(dup.tanggal)}. Data yang sudah ada ditampilkan di setiap kolom agar tidak terjadi input dobel.`;
+        dupInfo.textContent = `⚠ No. Kantong "${dup.no_kantong}" SUDAH TERDATA pada QC Hemolisis tgl ${fmt(dup.tanggal)}. Data yang sudah ada ditampilkan di setiap kolom agar tidak terjadi input dobel.`;
         dupWrap.style.display = '';
         btn.disabled = true;
         btn.textContent = 'Sudah Terdata (Cegah Dobel)';
@@ -5850,10 +5879,10 @@ async function renderQcHem(jenis) {
       if (hit) {
         if (hit.komponen) $('#qqc_komp').value = hit.komponen;
         if (hit.tgl_buat) $('#qqc_buat').value = hit.tgl_buat;
-        if (hit.tgl_exp) $('#qqc_exp').value = hit.tgl_exp;
-        if (isAkhir) {
-          const p1 = S_QC.qc.find(q => q.jenis === 'Pertama' && String(q.no_kantong || '').trim().toLowerCase() === val);
-          if (p1 && p1.tanggal) $('#qqc_tgl').value = qcAddDays(p1.tanggal, 34) || todayISO();
+        if (hit.tgl_exp) {
+          $('#qqc_exp').value = hit.tgl_exp;
+          const h2 = qcAddDays(hit.tgl_exp, -2);
+          if (h2) $('#qqc_tgl').value = h2;
         }
       }
     };
@@ -5864,15 +5893,15 @@ async function renderQcHem(jenis) {
   }
 }
 
-async function submitQcHem(jenis) {
+async function submitQcHem() {
   const tanggal = $('#qqc_tgl').value, no_kantong = $('#qqc_kantong').value.trim(), komponen = $('#qqc_komp').value;
   const hb = $('#qqc_hb').value, hct = $('#qqc_hct').value, hb_low = $('#qqc_hblow').value;
   ['qqc_tgl', 'qqc_kantong', 'qqc_komp', 'qqc_hb', 'qqc_hct', 'qqc_hblow'].forEach(id => $('#' + id).removeAttribute('aria-invalid'));
   if (!tanggal) { $('#qqc_tgl').setAttribute('aria-invalid', 'true'); return toast('Tanggal wajib diisi', true); }
   if (!no_kantong) { $('#qqc_kantong').setAttribute('aria-invalid', 'true'); return toast('No. Kantong wajib diisi', true); }
-  if (S_QC.qc.some(q => q.jenis === jenis && String(q.no_kantong || '').trim().toLowerCase() === no_kantong.toLowerCase())) {
+  if (S_QC.qc.some(q => String(q.no_kantong || '').trim().toLowerCase() === no_kantong.toLowerCase())) {
     $('#qqc_kantong').setAttribute('aria-invalid', 'true');
-    return toast(`No. Kantong "${no_kantong}" sudah terdata pada QC Hemolisis (${jenis === 'Akhir' ? 'Setelah 34 Hari' : 'Pertama'})`, true);
+    return toast(`No. Kantong "${no_kantong}" sudah terdata pada QC Hemolisis`, true);
   }
   if (!komponen) { $('#qqc_komp').setAttribute('aria-invalid', 'true'); return toast('Komponen wajib dipilih', true); }
   if (!(Number(hb) > 0) || hct === '' || hb_low === '') {
@@ -5882,7 +5911,7 @@ async function submitQcHem(jenis) {
   const btn = $('#btnQcHemSave'); btn.disabled = true;
   try {
     await gs('qcSaveHemolisis', {
-      jenis,
+      jenis: 'Utama',
       tanggal,
       no_kantong,
       komponen,
@@ -5893,27 +5922,28 @@ async function submitQcHem(jenis) {
       hb_low
     });
     S_QC.loaded = false;
-    toast('Data QC Hemolisis (' + jenis + ') berhasil disimpan');
-    renderQcHem(jenis);
+    toast('Data QC Hemolisis berhasil disimpan');
+    renderQcHem();
   } catch (e) {
     toast('Gagal menyimpan: ' + (e.message || e), true);
     btn.disabled = false;
   }
 }
 
-/* ---------- Data Pemeriksaan QC ---------- */
-function qcMergedRows(jenis) {
-  const mkRows = S_QC.mk.filter(r => r.jenis === jenis);
-  const qcRows = S_QC.qc.filter(r => r.jenis === jenis);
+/* ---------- Data Pemeriksaan QC (Tabel Tunggal) ---------- */
+function qcMergedRows() {
+  const mkRows = S_QC.mk || [];
+  const qcRows = S_QC.qc || [];
   const map = new Map();
   mkRows.forEach(m => {
-    const key = (m.no_kantong || '') + '|' + (m.tanggal || '');
+    const key = String(m.no_kantong || '').trim().toLowerCase() || ('mk_' + m.id);
     map.set(key, { mk: m, qc: null, tanggal: m.tanggal, no_kantong: m.no_kantong, komponen: m.komponen });
   });
   qcRows.forEach(q => {
-    const match = [...map.values()].find(x => x.no_kantong === q.no_kantong && !x.qc);
-    if (match) { match.qc = q; }
-    else {
+    const key = String(q.no_kantong || '').trim().toLowerCase();
+    if (key && map.has(key) && !map.get(key).qc) {
+      map.get(key).qc = q;
+    } else {
       map.set('qc_' + q.id, { mk: null, qc: q, tanggal: q.tanggal, no_kantong: q.no_kantong, komponen: q.komponen });
     }
   });
@@ -5925,14 +5955,9 @@ async function renderQcData() {
   try {
     await ensureQcData(true);
     if (S.view !== 'qc:data') return;
-    const isAkhir = S_QC.dataTab === 'Akhir';
 
     $('#view').innerHTML = `
       <div class="card">
-        <div class="qc-tabs" role="tablist" aria-label="Jenis Pemeriksaan QC">
-          <button type="button" role="tab" id="qtab-pertama" class="qc-tab-btn" aria-selected="${!isAkhir}" onclick="switchQcDataTab('Pertama')">📋 Pemeriksaan Pertama</button>
-          <button type="button" role="tab" id="qtab-akhir" class="qc-tab-btn" aria-selected="${isAkhir}" onclick="switchQcDataTab('Akhir')">📋 Setelah 34 Hari</button>
-        </div>
         <search>
           <div class="grid" style="margin-bottom:12px">
             <div class="fld s4"><label class="l" for="qf_search">Cari</label><input id="qf_search" type="search" placeholder="No Kantong / komponen / gol. darah / pemeriksa"></div>
@@ -5942,15 +5967,8 @@ async function renderQcData() {
             <div class="fld s2" style="display:flex;align-items:flex-end"><button type="button" class="btn sec2 sm" onclick="clearQcFilter()">Hapus Filter</button></div>
           </div>
         </search>
-        <div role="tabpanel" id="qpanel-pertama" aria-labelledby="qtab-pertama" ${isAkhir ? 'hidden' : ''}>
-          <div tabindex="0" role="region" aria-label="Tabel Pemeriksaan Pertama" class="qc-table-wrap">
-            <table><thead><tr><th>No</th><th>Tanggal</th><th>No Kantong</th><th>Komponen</th><th>Gol. Darah</th><th>QC Hemolisis</th><th>Kesimpulan QC</th><th>Makroskopis</th><th>Keterangan</th><th>Pemeriksa</th><th>Aksi</th></tr></thead><tbody id="qcDataBody1"></tbody></table>
-          </div>
-        </div>
-        <div role="tabpanel" id="qpanel-akhir" aria-labelledby="qtab-akhir" ${!isAkhir ? 'hidden' : ''}>
-          <div tabindex="0" role="region" aria-label="Tabel Pemeriksaan Akhir" class="qc-table-wrap">
-            <table><thead><tr><th>No</th><th>Tanggal</th><th>No Kantong</th><th>Komponen</th><th>Gol. Darah</th><th>QC Hemolisis</th><th>Kesimpulan QC</th><th>Makroskopis</th><th>Keterangan</th><th>Pemeriksa</th><th>Aksi</th></tr></thead><tbody id="qcDataBody2"></tbody></table>
-          </div>
+        <div tabindex="0" role="region" aria-label="Tabel Data Pemeriksaan QC" class="qc-table-wrap">
+          <table><thead><tr><th>No</th><th>Tgl Periksa</th><th>No Kantong</th><th>Komponen</th><th>Gol. Darah</th><th>Berat / Vol</th><th>Warna Plasma</th><th>Bocor</th><th>Bekuan</th><th>Hemolisis QC</th><th>Kesimpulan</th><th>Pemeriksa</th><th>Aksi</th></tr></thead><tbody id="qcDataBody1"></tbody></table>
         </div>
       </div>`;
 
@@ -5959,16 +5977,6 @@ async function renderQcData() {
   } catch (e) {
     $('#view').innerHTML = `<div class="card"><div class="empty">Gagal memuat Data QC: ${esc(e.message || e)}</div></div>`;
   }
-}
-
-function switchQcDataTab(tab) {
-  S_QC.dataTab = tab;
-  const isA = tab === 'Akhir';
-  $('#qtab-pertama').setAttribute('aria-selected', String(!isA));
-  $('#qtab-akhir').setAttribute('aria-selected', String(isA));
-  $('#qpanel-pertama').hidden = isA;
-  $('#qpanel-akhir').hidden = !isA;
-  drawQcDataTables();
 }
 
 function clearQcFilter() {
@@ -5985,32 +5993,31 @@ function drawQcDataTables() {
     if (to && t > to) return false;
     if (mo && !t.startsWith(mo)) return false;
     if (q) {
-      const hay = [r.no_kantong, r.komponen, r.mk && r.mk.golda, r.mk && r.mk.pemeriksa, r.qc && r.qc.kesimpulan].filter(Boolean).join(' ').toLowerCase();
+      const hay = [r.no_kantong, r.komponen, r.mk && r.mk.golda, r.mk && r.mk.pemeriksa, r.mk && r.mk.warna_plasma, r.qc && r.qc.kesimpulan].filter(Boolean).join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   };
-  const renderRows = jenis => {
-    const rows = qcMergedRows(jenis).filter(filterFn);
-    if (!rows.length) return '<tr><td colspan="11" class="empty">Tidak ada data sesuai filter</td></tr>';
-    return rows.map((r, i) => {
-      const m = r.mk, qc = r.qc;
-      const gol = m ? ((m.golda || '-') + (m.rhesus === 'Positif' ? '+' : m.rhesus === 'Negatif' ? '-' : '')) : '-';
-      const hemVal = qc ? `${esc(qc.nilai_hemolisis)}%` : '-';
-      const kes = qc ? `<span class="badge ${qc.kesimpulan === 'Memenuhi Syarat' ? 'ok' : 'bad'}">${esc(qc.kesimpulan)}</span>` : '-';
-      const mkRes = m ? `${esc(m.hemolisis_mk || '-')} (${esc(m.penimbangan || '-')} g)` : '-';
-      const ket = m ? esc(m.keterangan === 'Lainnya' ? m.ket_tambahan : m.keterangan) : '-';
-      const pem = m ? esc(m.pemeriksa || '-') : '-';
-      const acts = [];
-      if (m) acts.push(`<button type="button" class="ib ib-e" title="Ubah Makroskopis" onclick="editQcMkModal(${Number(m.id)})">${ic('edit')}</button>`);
-      if (m) acts.push(`<button type="button" class="ib ib-d" title="Hapus Makroskopis" onclick="delQcRow('mk',${Number(m.id)})">${ic('trash')}</button>`);
-      if (qc) acts.push(`<button type="button" class="ib ib-e" title="Ubah QC Hemolisis" onclick="editQcHemModal(${Number(qc.id)})">${ic('qc')}</button>`);
-      if (qc) acts.push(`<button type="button" class="ib ib-d" title="Hapus QC Hemolisis" onclick="delQcRow('qc',${Number(qc.id)})">${ic('trash')}</button>`);
-      return `<tr><td>${i + 1}</td><td>${esc(fmt(r.tanggal))}</td><td><b>${esc(r.no_kantong)}</b></td><td>${esc(r.komponen)}</td><td>${esc(gol)}</td><td>${hemVal}</td><td>${kes}</td><td>${mkRes}</td><td>${ket}</td><td>${pem}</td><td class="act">${acts.join('')}</td></tr>`;
-    }).join('');
-  };
-  if ($('#qcDataBody1')) $('#qcDataBody1').innerHTML = renderRows('Pertama');
-  if ($('#qcDataBody2')) $('#qcDataBody2').innerHTML = renderRows('Akhir');
+  const rows = qcMergedRows().filter(filterFn);
+  const html = !rows.length ? '<tr><td colspan="13" class="empty">Tidak ada data sesuai filter</td></tr>' : rows.map((r, i) => {
+    const m = r.mk, qc = r.qc;
+    const gol = m ? ((m.golda || '-') + (m.rhesus === 'Positif' ? '+' : m.rhesus === 'Negatif' ? '-' : '')) : '-';
+    const vol = m ? (m.volume_ml || qcCalcVol(m.penimbangan, m.komponen)) : '';
+    const bv = m && m.penimbangan ? `${esc(m.penimbangan)} g${vol ? ' / ' + esc(vol) + ' mL' : ''}` : '-';
+    const wp = m ? esc(m.warna_plasma || '-') : '-';
+    const boc = m ? `<span class="badge ${m.bocor_retak === 'X' ? 'bad' : 'ok'}">${esc(m.bocor_retak || 'OK')}</span>` : '-';
+    const bek = m ? `<span class="badge ${m.bekuan_fibrin === 'X' ? 'bad' : 'ok'}">${esc(m.bekuan_fibrin || 'OK')}</span>` : '-';
+    const hemVal = qc ? `${esc(qc.nilai_hemolisis)}%` : '-';
+    const kes = qc ? `<span class="badge ${qc.kesimpulan === 'Memenuhi Syarat' ? 'ok' : 'bad'}">${esc(qc.kesimpulan)}</span>` : '<span class="badge">Belum QC</span>';
+    const pem = m ? esc(m.pemeriksa || '-') : '-';
+    const acts = [];
+    if (m) acts.push(`<button type="button" class="ib ib-e" title="Ubah Makroskopis" onclick="editQcMkModal(${Number(m.id)})">${ic('edit')}</button>`);
+    if (m) acts.push(`<button type="button" class="ib ib-d" title="Hapus Makroskopis" onclick="delQcRow('mk',${Number(m.id)})">${ic('trash')}</button>`);
+    if (qc) acts.push(`<button type="button" class="ib ib-e" title="Ubah QC Hemolisis" onclick="editQcHemModal(${Number(qc.id)})">${ic('qc')}</button>`);
+    if (qc) acts.push(`<button type="button" class="ib ib-d" title="Hapus QC Hemolisis" onclick="delQcRow('qc',${Number(qc.id)})">${ic('trash')}</button>`);
+    return `<tr><td>${i + 1}</td><td>${esc(fmt(r.tanggal))}</td><td><b>${esc(r.no_kantong)}</b></td><td>${esc(r.komponen)}</td><td>${esc(gol)}</td><td>${bv}</td><td>${wp}</td><td>${boc}</td><td>${bek}</td><td>${hemVal}</td><td>${kes}</td><td>${pem}</td><td class="act">${acts.join('')}</td></tr>`;
+  }).join('');
+  if ($('#qcDataBody1')) $('#qcDataBody1').innerHTML = html;
 }
 
 function delQcRow(kind, id) {
@@ -6036,16 +6043,23 @@ async function doDelQcRow(kind, id) {
 function editQcMkModal(id) {
   const r = S_QC.mk.find(x => Number(x.id) === Number(id));
   if (!r) return toast('Data tidak ditemukan', true);
+  const volInit = r.volume_ml || qcCalcVol(r.penimbangan, r.komponen);
   openModal(`<div class="mbox"><div class="mhead"><div class="ico tone-sky">${ic('edit')}</div><div><h3>Ubah Makroskopis</h3><small>${esc(r.no_kantong)}</small></div><button type="button" class="ib" onclick="closeModal()">${ic('x')}</button></div>
     <div class="mbody"><div class="grid">
-      <div class="fld s6"><label class="l">Tanggal</label><input id="emk_tgl" type="date" value="${esc(r.tanggal)}"></div>
-      <div class="fld s6"><label class="l">No. Kantong</label><input id="emk_kan" value="${esc(r.no_kantong)}"></div>
-      <div class="fld s6"><label class="l">Komponen</label><select id="emk_komp">${qcKompOpts(r.komponen)}</select></div>
-      <div class="fld s6"><label class="l">Jenis Kantong</label><select id="emk_jen">${qcJenisKantongOpts(r.jenis_kantong)}</select></div>
-      <div class="fld s4"><label class="l">Penimbangan (g)</label><input id="emk_tim" type="number" step="any" value="${esc(r.penimbangan)}"></div>
+      <div class="fld s4"><label class="l">Tanggal</label><input id="emk_tgl" type="date" value="${esc(r.tanggal)}"></div>
+      <div class="fld s4"><label class="l">No. Kantong</label><input id="emk_kan" value="${esc(r.no_kantong)}"></div>
+      <div class="fld s4"><label class="l">Komponen</label><select id="emk_komp" onchange="document.getElementById('emk_vol').value=qcCalcVol(document.getElementById('emk_tim').value,this.value)">${qcKompOpts(r.komponen)}</select></div>
+      <div class="fld s4"><label class="l">Jenis Kantong</label><select id="emk_jen">${qcJenisKantongOpts(r.jenis_kantong)}</select></div>
+      <div class="fld s4"><label class="l">Gol. Darah</label><select id="emk_gol">${qcGoldaOpts(r.golda)}</select></div>
+      <div class="fld s4"><label class="l">Rhesus</label><select id="emk_rh">${qcRhesusOpts(r.rhesus)}</select></div>
+      <div class="fld s4"><label class="l">Berat (Gram)</label><input id="emk_tim" type="number" step="any" value="${esc(r.penimbangan)}" oninput="document.getElementById('emk_vol').value=qcCalcVol(this.value,document.getElementById('emk_komp').value)"></div>
+      <div class="fld s4"><label class="l">Volume (mL)</label><input id="emk_vol" readonly value="${esc(volInit)}"></div>
+      <div class="fld s4"><label class="l">Warna Plasma</label><select id="emk_warna">${qcWarnaOpts(r.warna_plasma || 'Kuning Jernih (Normal)')}</select></div>
+      <div class="fld s4"><label class="l">Bocor / Retak</label><select id="emk_bocor">${qcOkXOpts(r.bocor_retak)}</select></div>
+      <div class="fld s4"><label class="l">Bekuan / Fibrin</label><select id="emk_bekuan">${qcOkXOpts(r.bekuan_fibrin)}</select></div>
       <div class="fld s4"><label class="l">Hemolisis MK</label><select id="emk_hem"><option${r.hemolisis_mk === 'Tidak Ada' ? ' selected' : ''}>Tidak Ada</option><option${r.hemolisis_mk === 'Ada' ? ' selected' : ''}>Ada</option></select></div>
-      <div class="fld s4"><label class="l">Pemeriksa</label><select id="emk_pem">${qcPemeriksaOpts(r.pemeriksa)}</select></div>
-      <div class="fld s12"><label class="l">Keterangan</label><input id="emk_ket" value="${esc(r.keterangan)}"></div>
+      <div class="fld s6"><label class="l">Pemeriksa</label><select id="emk_pem">${qcPemeriksaOpts(r.pemeriksa)}</select></div>
+      <div class="fld s6"><label class="l">Keterangan</label><input id="emk_ket" value="${esc(r.keterangan)}"></div>
     </div></div>
     <div class="mfoot"><button type="button" class="btn sec2" onclick="closeModal()">Batal</button><button type="button" class="btn pri" id="btnEmk" onclick="saveEditQcMk(${Number(r.id)})">${ic('save')} Simpan</button></div></div>`, 'sky');
 }
@@ -6053,13 +6067,22 @@ function editQcMkModal(id) {
 async function saveEditQcMk(id) {
   const r = S_QC.mk.find(x => Number(x.id) === Number(id)) || {};
   const b = $('#btnEmk'); b.disabled = true;
+  const komp = $('#emk_komp').value;
+  const berat = $('#emk_tim').value;
   try {
     await gs('qcUpdateMk', id, Object.assign({}, r, {
       tanggal: $('#emk_tgl').value,
       no_kantong: $('#emk_kan').value.trim(),
-      komponen: $('#emk_komp').value,
+      komponen: komp,
       jenis_kantong: $('#emk_jen').value,
-      penimbangan: $('#emk_tim').value,
+      golda: $('#emk_gol').value,
+      rhesus: $('#emk_rh').value,
+      penimbangan: berat,
+      volume_ml: $('#emk_vol').value || qcCalcVol(berat, komp),
+      bj_komponen: String(qcGetBj(komp)),
+      warna_plasma: $('#emk_warna').value,
+      bocor_retak: $('#emk_bocor').value,
+      bekuan_fibrin: $('#emk_bekuan').value,
       hemolisis_mk: $('#emk_hem').value,
       pemeriksa: $('#emk_pem').value,
       keterangan: $('#emk_ket').value
@@ -6132,12 +6155,9 @@ async function renderQcLaporan() {
           <div class="fld s6">
             <label class="l" for="qr_mode">Pilihan Laporan / Format Print</label>
             <select id="qr_mode" onchange="previewQcReport()">
-              <option value="Pertama">Laporan QC Produk Darah — Pemeriksaan Pertama</option>
-              <option value="Akhir">Laporan QC Produk Darah — Setelah 34 Hari</option>
-              <option value="FisikPertama">Pemeriksaan Fisik &amp; Makroskopis — Pertama (Format Lengkap)</option>
-              <option value="FisikAkhir">Pemeriksaan Fisik &amp; Makroskopis — Setelah 34 Hari (Format Lengkap)</option>
-              <option value="FisikSemua">Pemeriksaan Fisik &amp; Makroskopis — Semua Tahap (Format Lengkap)</option>
-              <option value="Makroskopis">Laporan Makroskopis Ringkas (Semua Tahap)</option>
+              <option value="Fisik">Pemeriksaan Fisik &amp; Makroskopis (Format Lengkap PMK 91/2015)</option>
+              <option value="Gabungan">Laporan QC Produk Darah (Gabungan Makroskopis &amp; Hemolisis)</option>
+              <option value="Hemolisis">Laporan Khusus QC Hemolisis (H-2 Expired)</option>
             </select>
           </div>
           <div class="fld s3"><label class="l" for="qr_paper">Ukuran Kertas</label><select id="qr_paper"><option value="A4">A4</option><option value="A3">A3</option><option value="letter">Letter</option><option value="legal">Legal</option></select></div>
@@ -6157,7 +6177,7 @@ async function renderQcLaporan() {
 }
 
 function buildQcReportHTML(mode) {
-  mode = mode || ($('#qr_mode')?.value) || 'Pertama';
+  mode = mode || ($('#qr_mode')?.value) || 'Fisik';
   const from = $('#qr_from')?.value || '', to = $('#qr_to')?.value || '', mo = $('#qr_month')?.value || '';
   const komp = $('#qr_komp')?.value || '', kan = ($('#qr_kan')?.value || '').trim().toLowerCase(), pem = ($('#qr_pem')?.value || '').trim().toLowerCase();
   const match = r => {
@@ -6178,40 +6198,36 @@ function buildQcReportHTML(mode) {
   } else if (from || to) {
     periodeTxt = `Periode: ${from ? fmt(from) : '—'} s.d. ${to ? fmt(to) : '—'}`;
   }
-  let headTitle = 'LAPORAN QUALITY CONTROL PRODUK DARAH - PEMERIKSAAN PERTAMA';
+  let headTitle = 'PEMERIKSAAN FISIK & MAKROSKOPIS PRODUK DARAH';
   let tableHTML = '';
-  if (mode === 'FisikPertama' || mode === 'FisikAkhir' || mode === 'FisikSemua') {
-    const jenisLabel = mode === 'FisikPertama' ? 'PEMERIKSAAN PERTAMA' : (mode === 'FisikAkhir' ? 'SETELAH 34 HARI' : 'SEMUA TAHAP');
-    headTitle = `PEMERIKSAAN FISIK & MAKROSKOPIS PRODUK DARAH — ${jenisLabel}`;
-    const rows = S_QC.mk.filter(r => {
-      if (mode === 'FisikPertama' && String(r.jenis) !== 'Pertama') return false;
-      if (mode === 'FisikAkhir' && String(r.jenis) !== 'Akhir') return false;
-      return match(r);
-    });
+  if (mode === 'Fisik') {
+    headTitle = 'PEMERIKSAAN FISIK & MAKROSKOPIS PRODUK DARAH';
+    const rows = (S_QC.mk || []).filter(match);
     tableHTML = `<table><thead>
       <tr>
         <th rowspan="2" style="vertical-align:middle">No</th>
-        <th rowspan="2" style="vertical-align:middle">Tanggal pemeriksaan</th>
-        <th rowspan="2" style="vertical-align:middle">Komponen darah</th>
-        <th colspan="8" style="text-align:center">Pemeriksaan Fisik</th>
+        <th rowspan="2" style="vertical-align:middle">Tanggal Pemeriksaan</th>
+        <th rowspan="2" style="vertical-align:middle">Komponen Darah</th>
+        <th colspan="10" style="text-align:center">Pemeriksaan Fisik &amp; Makroskopis</th>
         <th rowspan="2" style="vertical-align:middle">Hemolisis</th>
-        <th rowspan="2" style="vertical-align:middle">Mean</th>
         <th rowspan="2" style="vertical-align:middle">Pemeriksa</th>
       </tr>
       <tr>
         <th>No. Kantong</th>
         <th>Jenis Kantong</th>
         <th>Golongan Darah</th>
-        <th>Tanggal Pembuatan</th>
-        <th>Tanggal Kadaluarsa</th>
-        <th>Penimbangan</th>
-        <th>Mean</th>
-        <th>Ket</th>
+        <th>Tgl Sadap</th>
+        <th>Tgl Exp</th>
+        <th>Berat (g)</th>
+        <th>Volume (mL)</th>
+        <th>Warna Plasma</th>
+        <th>Bocor / Retak</th>
+        <th>Bekuan / Fibrin</th>
       </tr>
     </thead><tbody>` +
       (rows.length ? rows.map((r, i) => {
         const gol = (r.golda || '-') + (r.rhesus === 'Positif' ? '+' : r.rhesus === 'Negatif' ? '-' : '');
-        const ket = [r.keterangan, r.ket_tambahan].filter(Boolean).join(' · ') || '-';
+        const vol = r.volume_ml || qcCalcVol(r.penimbangan, r.komponen);
         return `<tr>
           <td>${i + 1}</td>
           <td>${esc(fmt(r.tanggal))}</td>
@@ -6222,43 +6238,44 @@ function buildQcReportHTML(mode) {
           <td>${r.tgl_buat ? esc(fmt(r.tgl_buat)) : '-'}</td>
           <td>${r.tgl_exp ? esc(fmt(r.tgl_exp)) : '-'}</td>
           <td>${esc(r.penimbangan || '-')}</td>
-          <td>${esc(r.mean_timbang || '-')}</td>
-          <td>${esc(ket)}</td>
+          <td>${esc(vol || '-')}</td>
+          <td>${esc(r.warna_plasma || '-')}</td>
+          <td>${esc(r.bocor_retak || 'OK')}</td>
+          <td>${esc(r.bekuan_fibrin || 'OK')}</td>
           <td>${esc(r.hemolisis_mk || '-')}</td>
-          <td>${esc(r.mean_hem || '-')}</td>
           <td>${esc(r.pemeriksa || '-')}</td>
         </tr>`;
-      }).join('') : '<tr><td colspan="14">Tidak ada data</td></tr>') +
+      }).join('') : '<tr><td colspan="15">Tidak ada data</td></tr>') +
       `</tbody></table>`;
-  } else if (mode === 'Makroskopis') {
-    headTitle = 'LAPORAN PEMERIKSAAN MAKROSKOPIS PRODUK DARAH';
-    const rows = S_QC.mk.filter(match);
-    tableHTML = `<table><thead><tr><th>No</th><th>Jenis</th><th>Tanggal</th><th>No Kantong</th><th>Komponen</th><th>Jenis Kantong</th><th>Gol.</th><th>Penimbangan</th><th>Hemolisis MK</th><th>Keterangan</th><th>Pemeriksa</th></tr></thead><tbody>` +
-      (rows.length ? rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.jenis)}</td><td>${esc(fmt(r.tanggal))}</td><td>${esc(r.no_kantong)}</td><td>${esc(r.komponen)}</td><td>${esc(r.jenis_kantong)}</td><td>${esc((r.golda || '-') + (r.rhesus === 'Positif' ? '+' : r.rhesus === 'Negatif' ? '-' : ''))}</td><td>${esc(r.penimbangan)} g</td><td>${esc(r.hemolisis_mk)}</td><td>${esc(r.keterangan)}</td><td>${esc(r.pemeriksa)}</td></tr>`).join('') : '<tr><td colspan="11">Tidak ada data</td></tr>') +
+  } else if (mode === 'Hemolisis') {
+    headTitle = 'LAPORAN QC HEMOLISIS PRODUK DARAH (H-2 EXPIRED)';
+    const rows = (S_QC.qc || []).filter(match);
+    tableHTML = `<table><thead><tr><th>No</th><th>Tgl QC</th><th>No Kantong</th><th>Komponen</th><th>Tgl Sadap</th><th>Tgl Exp</th><th>Hb (g/dL)</th><th>Hct (%)</th><th>Hb Low</th><th>Hemolisis (%)</th><th>Standar (&lt;%)</th><th>Kesimpulan</th></tr></thead><tbody>` +
+      (rows.length ? rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(fmt(r.tanggal))}</td><td>${esc(r.no_kantong)}</td><td>${esc(r.komponen)}</td><td>${r.tgl_buat ? esc(fmt(r.tgl_buat)) : '-'}</td><td>${r.tgl_exp ? esc(fmt(r.tgl_exp)) : '-'}</td><td>${esc(r.hb)}</td><td>${esc(r.hct)}</td><td>${esc(r.hb_low)}</td><td>${esc(r.nilai_hemolisis)}%</td><td>&lt; ${esc(r.standar || S_QC.cfg.standarHemolisis)}</td><td>${esc(r.kesimpulan)}</td></tr>`).join('') : '<tr><td colspan="12">Tidak ada data</td></tr>') +
       `</tbody></table>`;
   } else {
-    const jenis = mode === 'Akhir' ? 'Akhir' : 'Pertama';
-    headTitle = `LAPORAN QC PRODUK DARAH - PEMERIKSAAN ${jenis === 'Akhir' ? 'SETELAH 34 HARI' : 'PERTAMA'}`;
-    const rows = qcMergedRows(jenis).filter(match);
-    tableHTML = `<table><thead><tr><th>No</th><th>Tanggal</th><th>No Kantong</th><th>Komponen</th><th>Gol. Darah</th><th>Hemolisis (%)</th><th>Standar (%)</th><th>Kesimpulan</th><th>Makroskopis</th><th>Pemeriksa</th></tr></thead><tbody>` +
+    headTitle = 'LAPORAN QUALITY CONTROL PRODUK DARAH (GABUNGAN)';
+    const rows = qcMergedRows().filter(match);
+    tableHTML = `<table><thead><tr><th>No</th><th>Tanggal</th><th>No Kantong</th><th>Komponen</th><th>Gol. Darah</th><th>Berat (g)</th><th>Volume (mL)</th><th>Warna Plasma</th><th>Bocor</th><th>Bekuan</th><th>Hemolisis (%)</th><th>Kesimpulan</th><th>Pemeriksa</th></tr></thead><tbody>` +
       (rows.length ? rows.map((r, i) => {
         const m = r.mk || {}, q = r.qc || {};
-        return `<tr><td>${i + 1}</td><td>${esc(fmt(r.tanggal))}</td><td>${esc(r.no_kantong)}</td><td>${esc(r.komponen)}</td><td>${esc((m.golda || '-') + (m.rhesus === 'Positif' ? '+' : m.rhesus === 'Negatif' ? '-' : ''))}</td><td>${esc(q.nilai_hemolisis || '-')}</td><td>${esc(q.standar || S_QC.cfg.standarHemolisis)}</td><td>${esc(q.kesimpulan || '-')}</td><td>${esc(m.hemolisis_mk || '-')}</td><td>${esc(m.pemeriksa || '-')}</td></tr>`;
-      }).join('') : '<tr><td colspan="10">Tidak ada data</td></tr>') +
+        const vol = m.volume_ml || qcCalcVol(m.penimbangan, m.komponen);
+        return `<tr><td>${i + 1}</td><td>${esc(fmt(r.tanggal))}</td><td>${esc(r.no_kantong)}</td><td>${esc(r.komponen)}</td><td>${esc((m.golda || '-') + (m.rhesus === 'Positif' ? '+' : m.rhesus === 'Negatif' ? '-' : ''))}</td><td>${esc(m.penimbangan || '-')}</td><td>${esc(vol || '-')}</td><td>${esc(m.warna_plasma || '-')}</td><td>${esc(m.bocor_retak || '-')}</td><td>${esc(m.bekuan_fibrin || '-')}</td><td>${esc(q.nilai_hemolisis || '-')}</td><td>${esc(q.kesimpulan || '-')}</td><td>${esc(m.pemeriksa || '-')}</td></tr>`;
+      }).join('') : '<tr><td colspan="13">Tidak ada data</td></tr>') +
       `</tbody></table>`;
   }
   return `<div class="print-sheet qc-sheet"><div class="qc-rpt-head"><h3>${headTitle}</h3><p>UDD PMI Kota Banda Aceh${periodeTxt ? ' · ' + esc(periodeTxt) : ''}</p></div>${tableHTML}<div style="margin-top:24px;text-align:right;font-size:12px;color:#1e293b"><div>PenJab Mutu,</div><div style="margin-top:46px;font-weight:700">${esc(pj)}</div></div></div>`;
 }
 
 function previewQcReport(mode) {
-  const m = mode || ($('#qr_mode')?.value) || 'Pertama';
+  const m = mode || ($('#qr_mode')?.value) || 'Fisik';
   const html = buildQcReportHTML(m);
   S_QC.lastReportHTML = html;
   $('#qcPreview').innerHTML = html;
 }
 
 function printQcReport(mode) {
-  const m = mode || ($('#qr_mode')?.value) || 'Pertama';
+  const m = mode || ($('#qr_mode')?.value) || 'Fisik';
   const html = buildQcReportHTML(m);
   S_QC.lastReportHTML = html;
   $('#qcPreview').innerHTML = html;
@@ -6275,7 +6292,7 @@ function printQcReport(mode) {
 }
 
 function downloadQcExcel() {
-  const html = buildQcReportHTML($('#qr_mode')?.value || 'Pertama');
+  const html = buildQcReportHTML($('#qr_mode')?.value || 'Fisik');
   const xlsCss = `<st` + `yle>table{border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:11px}th,td{border:1px solid #94a3b8;padding:5px 7px;text-align:center;vertical-align:middle}thead tr:first-child th{background:#e0f2fe;color:#0c4a6e;font-weight:700}thead tr:nth-child(2) th{background:#f0f9ff;color:#0369a1;font-weight:700}tbody tr:nth-child(even) td{background:#f8fafc}<\/st` + `yle>`;
   const blob = new Blob([`<ht` + `ml><he` + `ad><meta charset="utf-8">${xlsCss}<\/he` + `ad><bo` + `dy>${html}<\/bo` + `dy><\/ht` + `ml>`], { type: 'application/vnd.ms-excel' });
   const a = document.createElement('a');
@@ -6285,7 +6302,19 @@ function downloadQcExcel() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
-/* ---------- Pengaturan QC ---------- */
+/* ---------- Pengaturan QC (termasuk Komponen & Berat Jenis / BJ) ---------- */
+function qcKompBjRowHTML(nama, bj) {
+  return `<tr class="qcbj-row">
+    <td style="padding:4px 6px"><input type="text" class="qcbj-nama" value="${esc(nama || '')}" placeholder="mis. WB / PRC / TC" style="width:100%"></td>
+    <td style="padding:4px 6px"><input type="number" step="0.001" min="0.5" max="2" class="qcbj-val" value="${esc(bj || 1.055)}" placeholder="1.055" style="width:100%"></td>
+    <td style="padding:4px 6px;text-align:center"><button type="button" class="ib ib-d" title="Hapus komponen" onclick="this.closest('tr').remove()">${ic('trash')}</button></td>
+  </tr>`;
+}
+function addQcKompBjRow() {
+  const tb = document.getElementById('qcs_bj_body');
+  if (tb) tb.insertAdjacentHTML('beforeend', qcKompBjRowHTML('', '1.055'));
+}
+
 async function renderQcPengaturan() {
   loading();
   try {
@@ -6293,20 +6322,32 @@ async function renderQcPengaturan() {
     if (cfg) S_QC.cfg = Object.assign({}, S_QC.cfg, cfg);
     if (S.view !== 'qc:pengaturan') return;
     const c = S_QC.cfg;
+    const kbj = (c.komponenBj && Object.keys(c.komponenBj).length) ? c.komponenBj : QC_DEFAULT_BJ;
+    const bjRows = Object.keys(kbj).map(k => qcKompBjRowHTML(k, kbj[k])).join('');
     $('#view').innerHTML = `
       <div class="card qc-compact" style="padding:16px 18px">
         <div class="hero" style="margin-bottom:10px">
           <div class="ico tone-sky">${ic('gear')}</div>
-          <div><h2>Pengaturan QC Produk Darah</h2><p>Atur standar hemolisis, daftar pemeriksa, jenis kantong, komponen, dan penanggung jawab mutu.</p></div>
+          <div><h2>Pengaturan QC Produk Darah</h2><p>Atur standar hemolisis, komponen &amp; Berat Jenis (BJ) sesuai PMK No. 91/2015, daftar pemeriksa, dan jenis kantong.</p></div>
         </div>
         <form id="qcCfgForm" onsubmit="return false">
           <div class="grid">
-            <div class="fld s4"><label class="l" for="qcs_std">Standar Hemolisis (%)</label><input id="qcs_std" type="number" step="any" value="${esc(c.standarHemolisis)}"></div>
+            <div class="fld s4"><label class="l" for="qcs_std">Standar Hemolisis (&lt; %)</label><input id="qcs_std" type="number" step="any" value="${esc(c.standarHemolisis)}"></div>
             <div class="fld s4"><label class="l" for="qcs_pj">PJ (Penanggung Jawab) Mutu</label><input id="qcs_pj" value="${esc(KASIE.qc || c.penanggungJawab || '')}" placeholder="Diatur utama di menu Kelola Kasie &amp; Kabid"></div>
             <div class="fld s4"><label class="l" for="qcs_int">Auto-Refresh (detik)</label><input id="qcs_int" type="number" min="10" max="3600" value="${esc(c.intervalSec || 60)}"></div>
-            <div class="fld s4"><label class="l" for="qcs_pem">Daftar Pemeriksa (1/baris)</label><textarea id="qcs_pem" rows="4">${esc((c.pemeriksa || []).join('\n'))}</textarea></div>
-            <div class="fld s4"><label class="l" for="qcs_jen">Jenis Kantong (1/baris)</label><textarea id="qcs_jen" rows="4">${esc((c.jenisKantong || []).join('\n'))}</textarea></div>
-            <div class="fld s4"><label class="l" for="qcs_komp">Komponen Darah (1/baris)</label><textarea id="qcs_komp" rows="4">${esc((c.komponenList || []).join('\n'))}</textarea></div>
+            <div class="fld s6"><label class="l" for="qcs_pem">Daftar Pemeriksa (1/baris)</label><textarea id="qcs_pem" rows="4">${esc((c.pemeriksa || []).join('\n'))}</textarea></div>
+            <div class="fld s6"><label class="l" for="qcs_jen">Jenis Kantong (1/baris)</label><textarea id="qcs_jen" rows="4">${esc((c.jenisKantong || []).join('\n'))}</textarea></div>
+            <div class="fld s12">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+                <label class="l" style="margin:0">Komponen Darah &amp; Berat Jenis (BJ · g/mL) — Default PMK No. 91/2015</label>
+                <button type="button" class="btn sec2 sm" onclick="addQcKompBjRow()">+ Tambah Komponen</button>
+              </div>
+              <div class="tw"><table class="dt">
+                <thead><tr><th>Nama Komponen</th><th style="width:180px">Berat Jenis / BJ (g/mL)</th><th style="width:64px">Aksi</th></tr></thead>
+                <tbody id="qcs_bj_body">${bjRows}</tbody>
+              </table></div>
+              <div class="hint" style="margin-top:4px">Volume (mL) di Input Makroskopis otomatis dihitung: <b>Berat (Gram) &divide; BJ Komponen</b>. Ubah BJ atau tambah komponen baru kapan saja.</div>
+            </div>
           </div>
           <div class="actions" style="margin-top:12px">
             <button type="button" class="btn pri sm" id="btnQcCfgSave" onclick="saveQcPengaturan()">${ic('save')} Simpan Pengaturan QC</button>
@@ -6321,18 +6362,26 @@ async function renderQcPengaturan() {
 async function saveQcPengaturan() {
   const b = $('#btnQcCfgSave'); b.disabled = true;
   try {
-    const komp = $('#qcs_komp').value.split('\n').map(s => s.trim()).filter(Boolean);
+    const komponenBj = {};
+    document.querySelectorAll('#qcs_bj_body tr.qcbj-row').forEach(tr => {
+      const nm = (tr.querySelector('.qcbj-nama')?.value || '').trim();
+      const bj = Number(tr.querySelector('.qcbj-val')?.value);
+      if (nm && bj > 0) komponenBj[nm] = Math.round(bj * 1000) / 1000;
+    });
+    const kompKeys = Object.keys(komponenBj);
+    if (!kompKeys.length) throw new Error('Minimal satu komponen darah dengan BJ valid (> 0) wajib diisi');
     const saved = await gs('qcSaveSettings', {
       standarHemolisis: Number($('#qcs_std').value) || 0.8,
       penanggungJawab: $('#qcs_pj').value.trim(),
       intervalSec: Number($('#qcs_int').value) || 60,
       pemeriksa: $('#qcs_pem').value.split('\n').map(s => s.trim()).filter(Boolean),
       jenisKantong: $('#qcs_jen').value.split('\n').map(s => s.trim()).filter(Boolean),
-      komponenList: komp.length ? komp : S_QC.cfg.komponenList
+      komponenBj,
+      komponenList: kompKeys
     });
     S_QC.cfg = saved;
     buildNav();
-    toast('Pengaturan QC berhasil disimpan');
+    toast('Pengaturan QC & Berat Jenis (BJ) berhasil disimpan');
   } catch (e) {
     toast('Gagal menyimpan pengaturan: ' + (e.message || e), true);
   } finally {

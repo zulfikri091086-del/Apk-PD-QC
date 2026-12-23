@@ -750,40 +750,64 @@ function needRekap_(u, key) {
 function canAnyQc_(u) {
   return u.peran === 'admin' || QC_MENUS.some(m => can_(u, m));
 }
+const DEFAULT_KOMP_BJ = {
+  'WB': 1.055, 'PRC': 1.080, 'PRC-B': 1.080, 'WE': 1.080,
+  'TC': 1.030, 'FFP': 1.030, 'AHF / Cryo': 1.030, 'LP': 1.030
+};
+function normKompBj_(rawBj, rawList) {
+  const out = {};
+  if (rawBj && typeof rawBj === 'object') {
+    Object.keys(rawBj).forEach(k => {
+      const nm = str_(k);
+      const v = Number(rawBj[k]);
+      if (nm && v > 0) out[nm] = Math.round(v * 1000) / 1000;
+    });
+  }
+  if (!Object.keys(out).length && Array.isArray(rawList) && rawList.length) {
+    rawList.forEach(k => { const nm = str_(k); if (nm) out[nm] = DEFAULT_KOMP_BJ[nm] || 1.055; });
+  }
+  if (!Object.keys(out).length) Object.assign(out, DEFAULT_KOMP_BJ);
+  return out;
+}
 const DEFAULT_QC_CFG = {
   standarHemolisis: 0.8,
   pemeriksa: [],
   jenisKantong: ['Single', 'Double', 'Triple', 'Quadruple'],
   penanggungJawab: '',
-  komponenList: ['PRC', 'TC', 'FFP', 'WB', 'AHF / Cryo', 'LP'],
+  komponenBj: Object.assign({}, DEFAULT_KOMP_BJ),
+  komponenList: Object.keys(DEFAULT_KOMP_BJ),
   intervalSec: 60
 };
 async function getQcCfg_(db) {
-  if (!db.getSetting) return Object.assign({}, DEFAULT_QC_CFG);
+  if (!db.getSetting) return Object.assign({}, DEFAULT_QC_CFG, { komponenBj: Object.assign({}, DEFAULT_KOMP_BJ), komponenList: Object.keys(DEFAULT_KOMP_BJ) });
   const raw = await db.getSetting('qc_settings');
-  if (!raw) return Object.assign({}, DEFAULT_QC_CFG);
+  if (!raw) return Object.assign({}, DEFAULT_QC_CFG, { komponenBj: Object.assign({}, DEFAULT_KOMP_BJ), komponenList: Object.keys(DEFAULT_KOMP_BJ) });
   try {
     const p = JSON.parse(raw);
+    const kbj = normKompBj_(p.komponenBj, p.komponenList);
     return {
       standarHemolisis: Number(p.standarHemolisis) > 0 ? Number(p.standarHemolisis) : 0.8,
       pemeriksa: Array.isArray(p.pemeriksa) ? p.pemeriksa.map(str_).filter(Boolean) : [],
       jenisKantong: Array.isArray(p.jenisKantong) && p.jenisKantong.length ? p.jenisKantong.map(str_).filter(Boolean) : DEFAULT_QC_CFG.jenisKantong.slice(),
       penanggungJawab: str_(p.penanggungJawab),
-      komponenList: Array.isArray(p.komponenList) && p.komponenList.length ? p.komponenList.map(str_).filter(Boolean) : DEFAULT_QC_CFG.komponenList.slice(),
+      komponenBj: kbj,
+      komponenList: Object.keys(kbj),
       intervalSec: Math.max(10, Math.min(3600, Number(p.intervalSec) || 60))
     };
   } catch (e) {
-    return Object.assign({}, DEFAULT_QC_CFG);
+    return Object.assign({}, DEFAULT_QC_CFG, { komponenBj: Object.assign({}, DEFAULT_KOMP_BJ), komponenList: Object.keys(DEFAULT_KOMP_BJ) });
   }
 }
 async function saveQcCfg_(db, cfg) {
   if (!db.setSetting) throw new Error('Pengaturan QC tidak didukung pada adapter ini');
+  const kbj = normKompBj_(cfg && cfg.komponenBj, cfg && cfg.komponenList);
   const clean = {
     standarHemolisis: Number(cfg && cfg.standarHemolisis) > 0 ? Number(cfg.standarHemolisis) : 0.8,
     pemeriksa: Array.isArray(cfg && cfg.pemeriksa) ? cfg.pemeriksa.map(str_).filter(Boolean) : [],
     jenisKantong: Array.isArray(cfg && cfg.jenisKantong) && cfg.jenisKantong.length ? cfg.jenisKantong.map(str_).filter(Boolean) : DEFAULT_QC_CFG.jenisKantong.slice(),
     penanggungJawab: str_(cfg && cfg.penanggungJawab),
-    komponenList: Array.isArray(cfg && cfg.komponenList) && cfg.komponenList.length ? cfg.komponenList.map(str_).filter(Boolean) : DEFAULT_QC_CFG.komponenList.slice(),
+    komponenBj: kbj,
+    komponenList: Object.keys(kbj),
     intervalSec: Math.max(10, Math.min(3600, Number(cfg && cfg.intervalSec) || 60))
   };
   await db.setSetting('qc_settings', JSON.stringify(clean));
@@ -1409,24 +1433,29 @@ async function dispatchApi_(req, db, token, fn, args) {
     }
     case 'qcSaveMk': {
       const d = args[0] || {};
-      const jenis = str_(d.jenis) === 'Akhir' ? 'Akhir' : 'Pertama';
-      const perm = jenis === 'Akhir' ? 'qc:mk_akhir' : 'qc:mk_pertama';
-      need_(u, perm);
+      const jenis = str_(d.jenis) || 'Utama';
+      if (u.peran !== 'admin' && !can_(u, 'qc:makroskopis') && !can_(u, 'qc:mk_pertama') && !can_(u, 'qc:mk_akhir')) {
+        throw new Error(DENY);
+      }
       if (!str_(d.tanggal) || !str_(d.no_kantong) || !str_(d.komponen)) {
         throw new Error('Tanggal, No. Kantong, dan Komponen wajib diisi');
       }
+      const cfg = await getQcCfg_(db);
+      const komp = str_(d.komponen);
+      const bj = Number(d.bj_komponen) > 0 ? Number(d.bj_komponen) : (cfg.komponenBj[komp] || 1.055);
+      const berat = Number(d.penimbangan);
+      const volMl = str_(d.volume_ml) !== '' ? str_(d.volume_ml) : ((!isNaN(berat) && berat > 0 && bj > 0) ? String(Math.round((berat / bj) * 10) / 10) : '');
       const existing = await db.readAll('qc_makroskopis').catch(() => []);
       const nkLow = str_(d.no_kantong).toLowerCase();
-      if (existing.some(x => str_(x.jenis) === jenis && str_(x.no_kantong).toLowerCase() === nkLow)) {
-        throw new Error(`No. Kantong "${str_(d.no_kantong)}" sudah terdata pada Makroskopis (${jenis === 'Akhir' ? 'Setelah 34 Hari' : 'Pertama'}). Ubah melalui menu Data Pemeriksaan QC.`);
+      if (existing.some(x => str_(x.no_kantong).toLowerCase() === nkLow)) {
+        throw new Error(`No. Kantong "${str_(d.no_kantong)}" sudah terdata pada Makroskopis. Ubah melalui menu Data Pemeriksaan QC.`);
       }
-      const countJenis = existing.filter(x => str_(x.jenis) === jenis).length;
-      const noUrut = str_(d.no_urut) && str_(d.no_urut) !== 'Otomatis' ? str_(d.no_urut) : String(countJenis + 1);
+      const noUrut = str_(d.no_urut) && str_(d.no_urut) !== 'Otomatis' ? str_(d.no_urut) : String(existing.length + 1);
       const row = {
         jenis,
         no_urut: noUrut,
         tanggal: str_(d.tanggal),
-        komponen: str_(d.komponen),
+        komponen: komp,
         no_kantong: str_(d.no_kantong),
         jenis_kantong: str_(d.jenis_kantong),
         golda: str_(d.golda),
@@ -1434,24 +1463,30 @@ async function dispatchApi_(req, db, token, fn, args) {
         tgl_buat: str_(d.tgl_buat),
         tgl_exp: str_(d.tgl_exp),
         penimbangan: str_(d.penimbangan),
-        mean_timbang: str_(d.mean_timbang),
+        volume_ml: volMl,
+        bj_komponen: String(bj),
+        warna_plasma: str_(d.warna_plasma),
+        bocor_retak: str_(d.bocor_retak) || 'OK',
+        bekuan_fibrin: str_(d.bekuan_fibrin) || 'OK',
+        mean_timbang: '',
         keterangan: str_(d.keterangan),
         ket_tambahan: str_(d.ket_tambahan),
         hemolisis_mk: str_(d.hemolisis_mk) || 'Tidak Ada',
-        mean_hem: str_(d.mean_hem),
+        mean_hem: '',
         pemeriksa: str_(d.pemeriksa),
         created_by: u.username,
         updated_at: new Date().toISOString()
       };
       const ids = await db.insertRows('qc_makroskopis', [row]);
-      await logAct_(db, u, perm, 'Tambah Makroskopis (' + jenis + ')', row.no_kantong + ' · ' + row.komponen, 1);
+      await logAct_(db, u, 'qc:makroskopis', 'Tambah Makroskopis', row.no_kantong + ' · ' + row.komponen, 1);
       return { id: ids[0], row };
     }
     case 'qcSaveHemolisis': {
       const d = args[0] || {};
-      const jenis = str_(d.jenis) === 'Akhir' ? 'Akhir' : 'Pertama';
-      const perm = jenis === 'Akhir' ? 'qc:qc_akhir' : 'qc:qc_pertama';
-      need_(u, perm);
+      const jenis = str_(d.jenis) || 'Utama';
+      if (u.peran !== 'admin' && !can_(u, 'qc:hemolisis') && !can_(u, 'qc:qc_pertama') && !can_(u, 'qc:qc_akhir')) {
+        throw new Error(DENY);
+      }
       if (!str_(d.tanggal) || !str_(d.no_kantong) || !str_(d.komponen)) {
         throw new Error('Tanggal, No. Kantong, dan Komponen wajib diisi');
       }
@@ -1460,8 +1495,8 @@ async function dispatchApi_(req, db, token, fn, args) {
       if (!calc.nilai) throw new Error('Nilai Hb, Hct, dan Hb Low wajib diisi dengan angka valid (Hb > 0)');
       const existingHem = await db.readAll('qc_hemolisis').catch(() => []);
       const nkLow = str_(d.no_kantong).toLowerCase();
-      if (existingHem.some(x => str_(x.jenis) === jenis && str_(x.no_kantong).toLowerCase() === nkLow)) {
-        throw new Error(`No. Kantong "${str_(d.no_kantong)}" sudah terdata pada QC Hemolisis (${jenis === 'Akhir' ? 'Setelah 34 Hari' : 'Pertama'}). Ubah melalui menu Data Pemeriksaan QC.`);
+      if (existingHem.some(x => str_(x.no_kantong).toLowerCase() === nkLow)) {
+        throw new Error(`No. Kantong "${str_(d.no_kantong)}" sudah terdata pada QC Hemolisis. Ubah melalui menu Data Pemeriksaan QC.`);
       }
       const row = {
         jenis,
@@ -1480,7 +1515,7 @@ async function dispatchApi_(req, db, token, fn, args) {
         updated_at: new Date().toISOString()
       };
       const ids = await db.insertRows('qc_hemolisis', [row]);
-      await logAct_(db, u, perm, 'Tambah QC Hemolisis (' + jenis + ')', row.no_kantong + ' · ' + calc.kesimpulan, 1);
+      await logAct_(db, u, 'qc:hemolisis', 'Tambah QC Hemolisis', row.no_kantong + ' · ' + calc.kesimpulan, 1);
       return { id: ids[0], row };
     }
     case 'qcUpdateMk': {
@@ -1488,10 +1523,15 @@ async function dispatchApi_(req, db, token, fn, args) {
       const id = Number(args[0]);
       const d = args[1] || {};
       if (!id) throw new Error('ID tidak valid');
+      const cfg = await getQcCfg_(db);
+      const komp = str_(d.komponen);
+      const bj = Number(d.bj_komponen) > 0 ? Number(d.bj_komponen) : (cfg.komponenBj[komp] || 1.055);
+      const berat = Number(d.penimbangan);
+      const volMl = str_(d.volume_ml) !== '' ? str_(d.volume_ml) : ((!isNaN(berat) && berat > 0 && bj > 0) ? String(Math.round((berat / bj) * 10) / 10) : '');
       const patch = {
-        jenis: str_(d.jenis) === 'Akhir' ? 'Akhir' : 'Pertama',
+        jenis: str_(d.jenis) || 'Utama',
         tanggal: str_(d.tanggal),
-        komponen: str_(d.komponen),
+        komponen: komp,
         no_kantong: str_(d.no_kantong),
         jenis_kantong: str_(d.jenis_kantong),
         golda: str_(d.golda),
@@ -1499,11 +1539,16 @@ async function dispatchApi_(req, db, token, fn, args) {
         tgl_buat: str_(d.tgl_buat),
         tgl_exp: str_(d.tgl_exp),
         penimbangan: str_(d.penimbangan),
-        mean_timbang: str_(d.mean_timbang),
+        volume_ml: volMl,
+        bj_komponen: String(bj),
+        warna_plasma: str_(d.warna_plasma),
+        bocor_retak: str_(d.bocor_retak) || 'OK',
+        bekuan_fibrin: str_(d.bekuan_fibrin) || 'OK',
+        mean_timbang: '',
         keterangan: str_(d.keterangan),
         ket_tambahan: str_(d.ket_tambahan),
         hemolisis_mk: str_(d.hemolisis_mk),
-        mean_hem: str_(d.mean_hem),
+        mean_hem: '',
         pemeriksa: str_(d.pemeriksa),
         updated_at: new Date().toISOString()
       };
