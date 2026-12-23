@@ -3651,9 +3651,9 @@ function authShell(title,sub,form){return `<div class="awrap">
    <div class="alogo stg" style="--i:0"><div class="logo">${ic('logo')}</div></div>
    <span class="eyebrow stg" style="--i:1">Unit Transfusi Darah</span>
    <h1 class="stg" style="--i:2">Laporan Pelayanan <em>Darah</em></h1>
-   <p class="stg" style="--i:3">Satu tempat untuk mencatat uji saring IMLTD, pengolahan komponen, stok darah, pasien servis, dan distribusi, rapi dan mudah direkap.</p>
+   <p class="stg" style="--i:3">Satu tempat untuk mencatat uji saring IMLTD, pengolahan komponen, stok darah, pasien servis, distribusi, dan QC produk darah — rapi dan mudah direkap.</p>
    <svg class="ecg stg" style="--i:4" viewBox="0 0 360 64" aria-hidden="true"><path class="bg" d="${ECG_D}"/><path class="ln" pathLength="100" d="${ECG_D}"/></svg>
-   <div class="feats stg" style="--i:5"><span>IMLTD &amp; Komponen</span><span>Pasien Servis</span><span>Distribusi</span></div>
+   <div class="feats stg" style="--i:5"><span>IMLTD &amp; Komponen</span><span>Pasien Servis</span><span>Distribusi</span><span>QC Produk Darah</span></div>
   </div>
   <div class="abox">
    <div class="abrand stg" style="--i:0"><div class="logo">${ic('logo')}</div><b>Laporan Pelayanan Darah</b></div>
@@ -5431,6 +5431,7 @@ const S_QC = {
   qc: [],
   cfg: {
     standarHemolisis: 0.8,
+    beratKantong: 29,
     pemeriksa: [],
     jenisKantong: ['Single', 'Double', 'Triple', 'Quadruple'],
     penanggungJawab: '',
@@ -5450,11 +5451,17 @@ function qcGetBj(komp) {
   if (QC_DEFAULT_BJ[k]) return QC_DEFAULT_BJ[k];
   return 1.055;
 }
+function qcGetBeratKantong() {
+  const v = S_QC.cfg ? S_QC.cfg.beratKantong : undefined;
+  return (v !== undefined && v !== '' && !isNaN(Number(v)) && Number(v) >= 0) ? Number(v) : 29;
+}
 function qcCalcVol(beratGram, komp) {
   const b = Number(beratGram);
   const bj = qcGetBj(komp);
+  const ktg = qcGetBeratKantong();
   if (!b || b <= 0 || isNaN(b) || !bj) return '';
-  return String(Math.round((b / bj) * 10) / 10);
+  const net = b - ktg;
+  return net > 0 ? String(Math.round((net / bj) * 10) / 10) : '0';
 }
 function qcWarnaOpts(selected) {
   const list = QC_WARNA_PLASMA.slice();
@@ -5663,7 +5670,7 @@ async function renderQcMk() {
           <div class="ico tone-sky">${ic('qc')}</div>
           <div>
             <h2>Input Makroskopis Produk Darah</h2>
-            <p>Pemeriksaan fisik &amp; makroskopis sesuai Permenkes No. 91 Tahun 2015. Volume (mL) dihitung otomatis dari Berat (Gram) &divide; BJ komponen.</p>
+            <p>Pemeriksaan fisik &amp; makroskopis sesuai Permenkes No. 91 Tahun 2015. Volume (mL) otomatis dihitung: <b>(Berat Gram &minus; Kantong Kosong ${esc(qcGetBeratKantong())} g) &divide; BJ komponen</b>.</p>
           </div>
         </div>
         <form id="qcMkForm" onsubmit="return false">
@@ -5672,7 +5679,7 @@ async function renderQcMk() {
               <div class="fld s2"><label class="l" for="qmk_no">No</label><input id="qmk_no" name="no_urut" value="Otomatis" readonly></div>
               <div class="fld s3"><label class="l" for="qmk_tgl">Tgl Periksa <em>*</em></label><input id="qmk_tgl" name="tanggal" type="date" value="${todayISO()}" required></div>
               <div class="fld s3"><label class="l" for="qmk_komp">Komponen <em>*</em></label><select id="qmk_komp" name="komponen" required>${qcKompOpts('')}</select></div>
-              <div class="fld s4"><label class="l" for="qmk_kantong">No. Kantong <em>*</em></label><input id="qmk_kantong" name="no_kantong" list="qmk_list" autocomplete="off" placeholder="Ketik / pilih No. Kantong" required><datalist id="qmk_list">${dlOpts}</datalist></div>
+              <div class="fld s4"><label class="l" for="qmk_kantong">No. Kantong <em>*</em></label><input id="qmk_kantong" name="no_kantong" autocomplete="off" placeholder="Ketik No. Kantong" required></div>
               <div class="fld s12" id="qmk_dup_wrap" style="display:none"><div id="qmk_dup_info" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:600"></div></div>
               <div class="fld s3"><label class="l" for="qmk_jenis">Jenis Kantong</label><select id="qmk_jenis" name="jenis_kantong">${qcJenisKantongOpts('')}</select></div>
               <div class="fld s2"><label class="l" for="qmk_golda">Gol. Darah</label><select id="qmk_golda" name="golda">${qcGoldaOpts('')}</select></div>
@@ -5685,7 +5692,7 @@ async function renderQcMk() {
           <fieldset class="qc-fset"><legend>B. Pemeriksaan Fisik &amp; Makroskopis (PMK No. 91/2015)</legend>
             <div class="grid">
               <div class="fld s3"><label class="l" for="qmk_timbang">Berat (Gram)</label><input id="qmk_timbang" name="penimbangan" type="number" step="any" placeholder="mis. 350"></div>
-              <div class="fld s3"><label class="l" for="qmk_vol">Volume (mL) <span id="qmk_bj_tag" style="font-weight:500;color:var(--muted)"></span></label><input id="qmk_vol" name="volume_ml" readonly placeholder="Otomatis dari Berat ÷ BJ"></div>
+              <div class="fld s3"><label class="l" for="qmk_vol">Volume (mL) <span id="qmk_bj_tag" style="font-weight:500;color:var(--muted)"></span></label><input id="qmk_vol" name="volume_ml" readonly placeholder="(Berat - Kantong) ÷ BJ"></div>
               <div class="fld s3"><label class="l" for="qmk_warna">Warna Plasma</label><select id="qmk_warna" name="warna_plasma">${qcWarnaOpts('Kuning Jernih (Normal)')}</select></div>
               <div class="fld s3"><label class="l" for="qmk_hem">Hemolisis</label><select id="qmk_hem" name="hemolisis_mk"><option value="Tidak Ada">Tidak Ada</option><option value="Ada">Ada</option></select></div>
               <div class="fld s3"><label class="l" for="qmk_bocor">Bocor / Retak</label><select id="qmk_bocor" name="bocor_retak">${qcOkXOpts('OK')}</select></div>
@@ -5704,12 +5711,14 @@ async function renderQcMk() {
     const recalcVol = () => {
       const komp = $('#qmk_komp').value;
       const berat = $('#qmk_timbang').value;
-      const bj = komp ? qcGetBj(komp) : '';
-      $('#qmk_bj_tag').textContent = bj ? `(BJ: ${bj})` : '';
-      $('#qmk_vol').value = (komp && berat) ? qcCalcVol(berat, komp) : '';
+      const bj = qcGetBj(komp || 'WB');
+      const ktg = qcGetBeratKantong();
+      $('#qmk_bj_tag').textContent = `(Ktg: ${ktg}g · BJ: ${bj})`;
+      $('#qmk_vol').value = berat ? qcCalcVol(berat, komp || 'WB') : '';
     };
     $('#qmk_komp').addEventListener('change', recalcVol);
     $('#qmk_timbang').addEventListener('input', recalcVol);
+    $('#qmk_timbang').addEventListener('change', recalcVol);
     $('#qmk_ket').addEventListener('change', e => {
       $('#qmk_ket_wrap').style.display = e.target.value === 'Lainnya' ? '' : 'none';
     });
@@ -6374,9 +6383,10 @@ async function renderQcPengaturan() {
         </div>
         <form id="qcCfgForm" onsubmit="return false">
           <div class="grid">
-            <div class="fld s4"><label class="l" for="qcs_std">Standar Hemolisis (&lt; %)</label><input id="qcs_std" type="number" step="any" value="${esc(c.standarHemolisis)}"></div>
-            <div class="fld s4"><label class="l" for="qcs_pj">PJ (Penanggung Jawab) Mutu</label><input id="qcs_pj" value="${esc(KASIE.qc || c.penanggungJawab || '')}" placeholder="Diatur utama di menu Kelola Kasie &amp; Kabid"></div>
-            <div class="fld s4"><label class="l" for="qcs_int">Auto-Refresh (detik)</label><input id="qcs_int" type="number" min="10" max="3600" value="${esc(c.intervalSec || 60)}"></div>
+            <div class="fld s3"><label class="l" for="qcs_std">Standar Hemolisis (&lt; %)</label><input id="qcs_std" type="number" step="any" value="${esc(c.standarHemolisis)}"></div>
+            <div class="fld s3"><label class="l" for="qcs_ktg">Berat Kantong Kosong (g)</label><input id="qcs_ktg" type="number" step="any" min="0" value="${esc(qcGetBeratKantong())}" placeholder="Default: 29"></div>
+            <div class="fld s3"><label class="l" for="qcs_pj">PJ (Penanggung Jawab) Mutu</label><input id="qcs_pj" value="${esc(KASIE.qc || c.penanggungJawab || '')}" placeholder="Diatur di Kelola Kasie &amp; Kabid"></div>
+            <div class="fld s3"><label class="l" for="qcs_int">Auto-Refresh (detik)</label><input id="qcs_int" type="number" min="10" max="3600" value="${esc(c.intervalSec || 60)}"></div>
             <div class="fld s6"><label class="l" for="qcs_pem">Daftar Pemeriksa (1/baris)</label><textarea id="qcs_pem" rows="4">${esc((c.pemeriksa || []).join('\n'))}</textarea></div>
             <div class="fld s6"><label class="l" for="qcs_jen">Jenis Kantong (1/baris)</label><textarea id="qcs_jen" rows="4">${esc((c.jenisKantong || []).join('\n'))}</textarea></div>
             <div class="fld s12">
@@ -6388,7 +6398,7 @@ async function renderQcPengaturan() {
                 <thead><tr><th>Nama Komponen</th><th style="width:180px">Berat Jenis / BJ (g/mL)</th><th style="width:64px">Aksi</th></tr></thead>
                 <tbody id="qcs_bj_body">${bjRows}</tbody>
               </table></div>
-              <div class="hint" style="margin-top:4px">Volume (mL) di Input Makroskopis otomatis dihitung: <b>Berat (Gram) &divide; BJ Komponen</b>. Ubah BJ atau tambah komponen baru kapan saja.</div>
+              <div class="hint" style="margin-top:4px">Volume (mL) di Input Makroskopis otomatis dihitung: <b>(Berat Gram &minus; Berat Kantong Kosong) &divide; BJ Komponen</b>. Ubah berat kantong kosong, ubah BJ, atau tambah komponen baru kapan saja.</div>
             </div>
           </div>
           <div class="actions" style="margin-top:12px">
@@ -6412,8 +6422,11 @@ async function saveQcPengaturan() {
     });
     const kompKeys = Object.keys(komponenBj);
     if (!kompKeys.length) throw new Error('Minimal satu komponen darah dengan BJ valid (> 0) wajib diisi');
+    const ktgRaw = $('#qcs_ktg')?.value;
+    const beratKantong = (ktgRaw !== undefined && ktgRaw !== '' && !isNaN(Number(ktgRaw)) && Number(ktgRaw) >= 0) ? Number(ktgRaw) : 29;
     const saved = await gs('qcSaveSettings', {
       standarHemolisis: Number($('#qcs_std').value) || 0.8,
+      beratKantong,
       penanggungJawab: $('#qcs_pj').value.trim(),
       intervalSec: Number($('#qcs_int').value) || 60,
       pemeriksa: $('#qcs_pem').value.split('\n').map(s => s.trim()).filter(Boolean),
